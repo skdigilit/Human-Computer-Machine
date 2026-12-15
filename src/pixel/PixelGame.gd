@@ -96,7 +96,7 @@ func _on_step() -> void:
 		return
 	_canvas().set_accepts_clicks(true)
 	if _canvas().is_listening():
-		_control_bar.set_status("LOOP is waiting for a click.")
+		_control_bar.set_status("WAIT is holding until you click.")
 		return
 	super()
 

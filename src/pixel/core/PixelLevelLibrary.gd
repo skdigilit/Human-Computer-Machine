@@ -23,7 +23,7 @@ static func pixel_editor() -> PixelLevel:
 	level.title = "Pixel Editor"
 	level.briefing = (
 		"Press RUN, pick a color and draw! The blocks on the right are the whole program.\n\n"
-		+ "GRID and ADD COLOR run once to set things up. LOOP waits for a click, then jumps back up. "
+		+ "GRID and ADD COLOR run once to set things up. WAIT stays put until you click, then jumps back up. "
 		+ "READ MOUSE puts the place of the click into X and Y. IF CLICK ON checks if that place is on the palette or the grid. PICK COLOR copies a palette color into the brush. "
 		+ "PAINT colors the cell at X, Y with the brush. SAVE writes the drawing to its file. "
 		+ "Move SPEED to the left to watch each block run."

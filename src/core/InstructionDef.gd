@@ -44,7 +44,7 @@ enum Op {
 	PICK_COLOR,   ## Pixel: copy the clicked palette colour into the brush memory.
 	PAINT,        ## Pixel: colour the clicked cell with the brush.
 	SAVE,         ## Pixel: write the drawing to its .saksm file.
-	LOOP,         ## Pixel: wait for a mouse click, then continue from the target line.
+	LOOP,         ## Pixel: shown as "wait". Hold for a mouse click, then continue from the target line.
 	READ_MOUSE,   ## Pixel: copy where the click was into the X and Y mouse memory.
 }
 
@@ -194,7 +194,7 @@ static func word_for(op: Op) -> String:
 		Op.PICK_COLOR: return "pick color"
 		Op.PAINT: return "paint"
 		Op.SAVE: return "save"
-		Op.LOOP: return "loop"
+		Op.LOOP: return "wait"
 		Op.READ_MOUSE: return "read mouse"
 	return "?"
 
@@ -306,7 +306,7 @@ static func tooltip_for(op: Op) -> String:
 		Op.SAVE:
 			return "save\nWrite the drawing into its .saksm file."
 		Op.LOOP:
-			return "loop ->\nKeep checking the mouse. When it clicks, go back to the arrow's target.\nUse READ MOUSE there to find out where the click was."
+			return "wait ->\nStay on this line until the mouse clicks, then go back to the arrow's target.\nUse READ MOUSE there to find out where the click was."
 		Op.READ_MOUSE:
 			return "read mouse\nPut the place of the last click into the mouse memory.\nOn the grid, X is the column and Y is the row, counting from 0. On the palette, X is the color's slot and Y is empty."
 	return ""

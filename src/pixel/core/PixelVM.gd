@@ -23,7 +23,7 @@ func step() -> StepAction:
 	var action := PixelStepAction.new()
 	action.state = state
 	if is_finished():
-		return _finish(action, false, "The program ended. Add LOOP at the bottom so it keeps checking the mouse.")
+		return _finish(action, false, "The program ended. Add WAIT at the bottom so it keeps checking the mouse.")
 
 	steps_taken += 1
 	var inst := _program.instructions[pc]
@@ -114,11 +114,11 @@ func _exec_save(action: PixelStepAction) -> void:
 
 func _exec_loop(action: PixelStepAction, inst: Instruction) -> void:
 	if _program.index_of_id(inst.jump_target_id) < 0:
-		_finish(action, false, "LOOP doesn't know where to go. Drag its arrow to a line.")
+		_finish(action, false, "WAIT doesn't know where to go. Drag its arrow to a line.")
 		return
 	action.waits_for_mouse = true
 	if not _reads_mouse():
-		action.hint = "There was a click, but nothing read it. Add READ MOUSE where LOOP jumps to."
+		action.hint = "There was a click, but nothing read it. Add READ MOUSE where WAIT jumps to."
 
 func _reads_mouse() -> bool:
 	for instruction in _program.instructions:
