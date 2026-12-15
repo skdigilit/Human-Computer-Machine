@@ -22,9 +22,12 @@ func _ready() -> void:
 		_drawings_folder = PixelDrawingFolder.choose()
 	_store = PixelDrawingStore.new(_drawings_folder, _drawings_state_path)
 	super()
-	_control_bar.speed_fraction_changed.connect(_on_speed_fraction_changed)
-	_control_bar.set_speed_fraction(1.0)
+	# The editor always runs at full speed; the slider zooms the grid instead.
+	_delay = 0.0
 	var canvas := _canvas()
+	canvas.set_strokes_enabled(true)
+	_control_bar.zoom_changed.connect(canvas.set_zoom)
+	_control_bar.use_slider_as_zoom(PixelCanvas.MIN_ZOOM)
 	canvas.clicked_while_stopped.connect(_show_stopped_status)
 	canvas.file_bar.new_requested.connect(_on_new_drawing)
 	canvas.file_bar.text_requested.connect(_on_read_file_as_text)
@@ -81,6 +84,7 @@ func _after_animation(action: StepAction) -> void:
 		elif not _hint_showing:
 			_control_bar.set_status("Saved in %s" % _store.current_name())
 
+## Unused while the slider is a zoom bar; kept for a speed slider.
 func _on_speed_fraction_changed(fraction: float) -> void:
 	_delay = 0.0 if fraction >= INSTANT_SPEED_FRACTION else lerpf(ControlBar.SLOW_DELAY, ControlBar.FAST_DELAY, fraction)
 	_canvas().set_strokes_enabled(is_zero_approx(_delay))

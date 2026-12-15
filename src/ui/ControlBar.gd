@@ -12,12 +12,15 @@ signal speed_changed(seconds_per_step: float)
 ## The raw slider position (0 = slowest, 1 = fastest), for modes that map speed
 ## to something other than a per-step delay.
 signal speed_fraction_changed(fraction: float)
+## The slider moved while it is a zoom bar (1 = full size, smaller = zoomed out).
+signal zoom_changed(zoom: float)
 signal settings_requested()
 
 ## Speed slider maps linearly onto this delay range (fast .. slow).
 const FAST_DELAY := 0.06
 const SLOW_DELAY := 0.9
 const INITIAL_SPEED_FRACTION := 0.6
+const FULL_ZOOM := 1.0
 const SFSymbolsScript := preload("res://src/ui/SFSymbols.gd")
 const STATUS_TONE_DEFAULT := 0
 const STATUS_TONE_SUCCESS := 1
@@ -38,6 +41,8 @@ var _row: HBoxContainer
 var _speed_group: HBoxContainer
 var _speed_label: Label
 var _slider: HSlider
+## True once a mode has turned the speed slider into a zoom slider.
+var _slider_is_zoom: bool = false
 var _settings_button: Button
 var _buttons: Array[Button] = []
 
@@ -206,6 +211,9 @@ func _on_play_pressed() -> void:
 	play_toggled.emit(_running)
 
 func _on_speed_changed(value: float) -> void:
+	if _slider_is_zoom:
+		zoom_changed.emit(value)
+		return
 	# Slider right = faster, so invert before mapping to a delay.
 	speed_changed.emit(lerpf(SLOW_DELAY, FAST_DELAY, value))
 	speed_fraction_changed.emit(value)
@@ -221,6 +229,15 @@ func initial_speed_fraction() -> float:
 ## Move the slider from code; emits the same signals as dragging it.
 func set_speed_fraction(fraction: float) -> void:
 	_slider.value = fraction
+
+## Turn the speed slider into a zoom slider, for modes where speed has no use.
+## It starts at its right end, which is full size.
+func use_slider_as_zoom(min_zoom: float) -> void:
+	_slider_is_zoom = true
+	_speed_label.text = "ZOOM"
+	_slider.min_value = min_zoom
+	_slider.max_value = FULL_ZOOM
+	_slider.value = FULL_ZOOM
 
 func set_speed_visible(show_speed: bool) -> void:
 	if _speed_group:

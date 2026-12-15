@@ -26,7 +26,7 @@ static func pixel_editor() -> PixelLevel:
 		+ "GRID and ADD COLOR run once to set things up. WAIT stays put until you click, then jumps back up. "
 		+ "READ MOUSE puts the place of the click into X and Y. IF CLICK ON checks if that place is on the palette or the grid. PICK COLOR copies a palette color into the brush. "
 		+ "PAINT colors the cell at X, Y with the brush. SAVE writes the drawing to its file. "
-		+ "Move SPEED to the left to watch each block run."
+		+ "Press STEP instead of RUN to watch one block at a time."
 	)
 	level.palette = [
 		InstructionDef.Op.GRID,

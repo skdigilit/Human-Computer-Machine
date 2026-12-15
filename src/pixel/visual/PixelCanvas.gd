@@ -24,6 +24,9 @@ const PALETTE_COLUMNS := 8
 const EMPTY_CELL_COLOR := VisualTheme.PAPER
 const GRID_LINE_ALPHA := 0.16
 const MIN_CELL_FOR_LINES := 6.0
+## Fully zoomed out, the grid is 4x smaller than the largest size that fits.
+const MIN_ZOOM := 0.25
+const MAX_ZOOM := 1.0
 const BRUSH_FRAME := VisualTheme.SUN
 const MOUSE_FRAME := VisualTheme.SKY
 ## The mouse memory: one tile for X and one for Y, side by side.
@@ -34,6 +37,8 @@ const SPECIAL_TILES := 3
 var file_bar: PixelFileBar
 
 var _state: PixelEditorState = null
+## Grid size as a share of the largest size that fits the stage.
+var _zoom: float = MAX_ZOOM
 var _show_mouse: bool = false
 var _show_brush: bool = false
 ## Clicks waiting for LOOP to read them, oldest first.
@@ -113,6 +118,12 @@ func set_accepts_clicks(accepts: bool) -> void:
 ## up minutes of steps, so only separate clicks count.
 func set_strokes_enabled(enabled: bool) -> void:
 	_strokes_enabled = enabled
+
+## Shrink or grow the grid around its centre. Only the view changes, never the
+## drawing.
+func set_zoom(zoom: float) -> void:
+	_zoom = clampf(zoom, MIN_ZOOM, MAX_ZOOM)
+	queue_redraw()
 
 func is_listening() -> bool:
 	return _listening
@@ -226,12 +237,13 @@ func _palette_tile_rect(slot: int) -> Rect2:
 	var offset := Vector2(float(slot % PALETTE_COLUMNS) * _tile_edge(), float(slot / PALETTE_COLUMNS) * row_height)
 	return Rect2(first.position + offset, first.size)
 
-## The largest square that fits between the memory row and the file bar.
+## The largest square that fits between the memory row and the file bar, scaled
+## by the zoom.
 func board_rect() -> Rect2:
 	var margin := _margin()
 	var top := _hud_height() + margin
 	var available := Vector2(size.x - margin * 2.0, size.y - top - margin * 2.0 - PixelFileBar.bar_height())
-	var edge := maxf(1.0, minf(available.x, available.y))
+	var edge := maxf(1.0, minf(available.x, available.y) * _zoom)
 	return Rect2((size.x - edge) * 0.5, top + (available.y - edge) * 0.5, edge, edge)
 
 func _cell_size() -> float:
