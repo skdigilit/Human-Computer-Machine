@@ -12,6 +12,7 @@ func _init() -> void:
 func _run() -> void:
 	var game: Control = load("res://game_main.tscn").instantiate()
 	game._save_path = "user://test_game_run_%d.json" % Time.get_ticks_usec()
+	game._settings_path = "user://test_settings_%d.json" % Time.get_ticks_usec()
 	root.add_child(game)
 	await process_frame
 	await process_frame

@@ -30,7 +30,10 @@ class Cursor:
 ## exactly `pixel_size` pixels wide/tall, then derives its hotspot from the
 ## opaque pixels per `hotspot_mode`.
 static func load_cursor(svg_path: String, pixel_size: float, hotspot_mode: HotspotMode) -> Cursor:
-	var svg_source := FileAccess.get_file_as_string(svg_path)
+	# Read the source through the imported resource: exported games don't contain
+	# the .svg file itself, and the pointer would be invisible there.
+	var imported := load(svg_path) as DPITexture
+	var svg_source := imported.get_source() if imported != null else ""
 	if svg_source.is_empty():
 		push_warning("CursorTexture: missing SVG asset at %s." % svg_path)
 		return null

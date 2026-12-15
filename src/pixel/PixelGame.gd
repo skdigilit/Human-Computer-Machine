@@ -19,7 +19,7 @@ var _hint_showing: bool = false
 
 func _ready() -> void:
 	if _drawings_folder.is_empty():
-		_drawings_folder = PixelDrawingStore.default_folder()
+		_drawings_folder = PixelDrawingFolder.choose()
 	_store = PixelDrawingStore.new(_drawings_folder, _drawings_state_path)
 	super()
 	_control_bar.speed_fraction_changed.connect(_on_speed_fraction_changed)
@@ -176,7 +176,8 @@ func _on_read_file_as_text() -> void:
 	if OS.has_feature("macos"):
 		OS.create_process("/usr/bin/open", ["-t", path])
 	elif OS.has_feature("windows"):
-		OS.create_process("notepad.exe", [path.replace("/", "\\")])
+		if OS.create_process("notepad.exe", [path.replace("/", "\\")]) == -1:
+			_control_bar.set_status("Notepad could not be opened.")
 	else:
 		OS.shell_open(path)
 

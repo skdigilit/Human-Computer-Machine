@@ -5,9 +5,7 @@ extends RefCounted
 ## dropping or starting a drawing never overwrites another drawing's file.
 ## Both paths are passed in so tests can use a temporary folder.
 
-const FOLDER_NAME := "Pixel Editor"
 const DEFAULT_STATE_PATH := "user://pixel_editor.json"
-const FALLBACK_FOLDER := "user://pixel_drawings"
 const NEW_NAME := "drawing"
 const STATE_KEY := "current_file"
 
@@ -24,15 +22,29 @@ func _init(p_folder: String, p_state_path: String) -> void:
 			current_path = String(parsed.get(STATE_KEY, ""))
 	if current_path.is_empty():
 		start_new()
+	elif not PixelDrawingFolder.is_same(current_path.get_base_dir(), folder):
+		_bring_into_folder()
 
-## Documents/Pixel Editor, where a teacher can find the files easily.
-static func default_folder() -> String:
-	var documents := OS.get_system_dir(OS.SYSTEM_DIR_DOCUMENTS)
-	if not documents.is_empty():
-		var wanted := documents.path_join(FOLDER_NAME)
-		if DirAccess.make_dir_recursive_absolute(wanted) == OK:
-			return wanted
-	return ProjectSettings.globalize_path(FALLBACK_FOLDER)
+## The open drawing was last kept in another folder: an older version saved in
+## Documents, or the game's folder has been moved. Carry on with it in `folder`.
+## The file in the other folder is only ever copied, never changed or removed.
+func _bring_into_folder() -> void:
+	var old_path := current_path
+	var same_name := folder.path_join(old_path.get_file())
+	if FileAccess.file_exists(same_name):
+		var old_is_gone := not FileAccess.file_exists(old_path)
+		if old_is_gone or FileAccess.get_file_as_bytes(old_path) == FileAccess.get_file_as_bytes(same_name):
+			_set_current(same_name)
+			return
+	if not FileAccess.file_exists(old_path):
+		start_new()
+		return
+	DirAccess.make_dir_recursive_absolute(folder)
+	var copy_path := _unused_path(old_path.get_file().get_basename())
+	if DirAccess.copy_absolute(old_path, copy_path) == OK:
+		_set_current(copy_path)
+	else:
+		push_warning("Could not copy %s into %s." % [old_path, folder])
 
 func current_name() -> String:
 	return current_path.get_file()
@@ -68,13 +80,14 @@ func start_new() -> void:
 
 ## Open a dropped file. One from elsewhere is copied into our folder first, so
 ## drawing on it never changes the original. Returns "" or a message to show.
-func open_dropped(path: String) -> String:
+func open_dropped(dropped_path: String) -> String:
+	var path := PixelDrawingFolder.normalized(dropped_path)
 	if path.get_extension().to_lower() != SaksmFile.EXTENSION:
 		return "Only .%s drawings can be dropped here." % SaksmFile.EXTENSION
 	var result := _read(path)
 	if not result.error.is_empty():
 		return "%s can't be opened. %s" % [path.get_file(), result.error]
-	if path.get_base_dir().simplify_path() == folder.simplify_path():
+	if PixelDrawingFolder.is_same(path.get_base_dir(), folder):
 		_set_current(path)
 		return ""
 	DirAccess.make_dir_recursive_absolute(folder)

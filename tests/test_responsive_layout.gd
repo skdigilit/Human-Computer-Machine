@@ -8,6 +8,7 @@ func _init() -> void:
 func _run() -> void:
 	var game: Game = load("res://game_main.tscn").instantiate()
 	game._save_path = "user://responsive_layout_test_%d.json" % Time.get_ticks_usec()
+	game._settings_path = "user://test_settings_%d.json" % Time.get_ticks_usec()
 	root.add_child(game)
 	for i in 4:
 		await process_frame

@@ -26,7 +26,6 @@ const MAX_PROGRAM_PAGES := 3
 ## Instructions the run loop may execute back-to-back before yielding a frame.
 const MAX_SYNCHRONOUS_STEPS := 200
 const DEFAULT_SAVE_PATH := "user://instruction_pages.json"
-const WINDOWS_WINDOW_SIZE := Vector2i(1280, 1080)
 const RESIZE_EDGE_THICKNESS := 10.0
 const RESIZE_NONE := 0
 const RESIZE_PALETTE_SPLIT := 1
@@ -116,10 +115,7 @@ func _handle_mode_key(_key: InputEventKey) -> bool:
 func _ready() -> void:
 	_save_path = _default_save_path() if _save_path == DEFAULT_SAVE_PATH else _save_path
 	_last_pointer_position = get_viewport().get_mouse_position()
-	if OS.has_feature("windows"):
-		var window := get_window()
-		window.content_scale_size = WINDOWS_WINDOW_SIZE
-		window.size = WINDOWS_WINDOW_SIZE
+	WindowFitter.fit_once(get_window())
 	set_process(true)
 	VisualTheme.set_viewport_size(get_viewport_rect().size)
 	theme = VisualTheme.make_ui_theme()

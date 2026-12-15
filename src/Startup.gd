@@ -11,6 +11,7 @@ const MAIN_SCENE := "res://game_main.tscn"
 
 
 func _ready() -> void:
+	WindowFitter.fit_once(get_window())
 	theme = VisualTheme.make_ui_theme()
 	%Background.color = Color.html(VisualTheme.ROOM_FLOOR)
 	%Title.add_theme_color_override("font_color", Color.html(VisualTheme.PAPER))

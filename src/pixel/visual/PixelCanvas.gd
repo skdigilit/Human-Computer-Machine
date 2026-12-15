@@ -132,6 +132,10 @@ func _gui_input(event: InputEvent) -> void:
 	elif event is InputEventMouseMotion:
 		var cell := _cell_at((event as InputEventMouseMotion).position)
 		_set_hover_cell(cell)
+		# The release is lost if another window takes over mid-stroke (Alt+Tab, a
+		# Windows pop-up); without this the brush would keep painting by itself.
+		if not (event as InputEventMouseMotion).button_mask & MOUSE_BUTTON_MASK_LEFT:
+			_stroke_active = false
 		if _stroke_active and _strokes_enabled and _has_drawing() and cell != _last_cell:
 			_stroke_to(cell)
 
