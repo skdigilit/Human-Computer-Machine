@@ -95,6 +95,7 @@ func move_group(from: int, destination: int) -> void:
 		end = from
 	if destination >= from and destination <= end + 1:
 		return
+	_leave_jump_points_behind(from, end)
 	var group := instructions.slice(from, end + 1)
 	for i in group.size():
 		instructions.remove_at(from)
@@ -102,3 +103,17 @@ func move_group(from: int, destination: int) -> void:
 		destination -= group.size()
 	for i in group.size():
 		instructions.insert(clampi(destination + i, 0, size()), group[i])
+
+## A jump point marks a place in the program, not the instruction under it. When
+## that instruction moves away, the jump point passes to the line that followed.
+## Jumps inside the moved group keep their target, since both travel together.
+## With no following line there is no place to hold, so the target is unchanged.
+func _leave_jump_points_behind(from: int, end: int) -> void:
+	if end + 1 >= size():
+		return
+	var moved_id := instructions[from].id
+	var following_id := instructions[end + 1].id
+	for i in size():
+		var is_moving := i >= from and i <= end
+		if not is_moving and instructions[i].jump_target_id == moved_id:
+			instructions[i].jump_target_id = following_id
