@@ -37,7 +37,7 @@ func _after_animation(action: StepAction) -> void:
 	if action.op == InstructionDef.Op.TICK and _vm is SnakeVM:
 		(_vm as SnakeVM).complete_wait()
 	if _vm is SnakeVM:
-		_program_list.set_memory_snapshot((_vm as SnakeVM).memory, (_vm as SnakeVM).memory_key_flags, (_level as SnakeLevel).wait_scale_slot)
+		_program_list.set_memory_snapshot((_vm as SnakeVM).memory, (_vm as SnakeVM).memory_key_flags, (_level as SnakeLevel).wait_scale_slot, (_level as SnakeLevel).wait_time_slot)
 
 func _level_index_setting_key() -> String:
 	return HCMSettingsScript.SNAKE_LEVEL_INDEX
@@ -63,7 +63,7 @@ func _handle_mode_key(key: InputEventKey) -> bool:
 		return false
 	(_vm as SnakeVM).press_key(value)
 	(_room as SnakeArena).update_memory((_vm as SnakeVM).memory, (_vm as SnakeVM).memory_key_flags)
-	_program_list.set_memory_snapshot((_vm as SnakeVM).memory, (_vm as SnakeVM).memory_key_flags, (_level as SnakeLevel).wait_scale_slot)
+	_program_list.set_memory_snapshot((_vm as SnakeVM).memory, (_vm as SnakeVM).memory_key_flags, (_level as SnakeLevel).wait_scale_slot, (_level as SnakeLevel).wait_time_slot)
 	return true
 
 func _on_play_toggled(should_run: bool) -> void:
@@ -85,9 +85,13 @@ func _on_step() -> void:
 	super()
 
 ## The board size comes from Settings, so refresh the override before the
-## arena and machine are rebuilt.
+## arena and machine are rebuilt. A new board seed is rolled here so food and
+## the power-up start somewhere different on every RESET.
 func _reset_run() -> void:
 	SnakeLevel.grid_size_override = _settings.get_int(HCMSettingsScript.SNAKE_GRID_SIZE, SnakeState.DEFAULT_GRID_SIZE)
+	if _level is SnakeLevel:
+		(_level as SnakeLevel).roll_board_seed()
+	_apply_level_choice_tags()
 	super()
 	(_room as SnakeArena).set_visible_memory_slots(_memory_slots_in_program())
 	var initial_values: Array[int] = []
@@ -95,7 +99,15 @@ func _reset_run() -> void:
 	for i in _level.memory_size:
 		initial_values.append(int(_level.initial_memory.get(i, StepAction.NULL_VALUE)))
 		initial_flags.append(i == 0)
-	_program_list.set_memory_snapshot(initial_values, initial_flags, (_level as SnakeLevel).wait_scale_slot)
+	_program_list.set_memory_snapshot(initial_values, initial_flags, (_level as SnakeLevel).wait_scale_slot, (_level as SnakeLevel).wait_time_slot)
+
+## Offer "on power-up" in the condition menus only on boards that have one.
+func _apply_level_choice_tags() -> void:
+	var tags: Array[String] = []
+	var snake_level := _level as SnakeLevel
+	if snake_level and snake_level.has_power_up:
+		tags.append(InstructionDef.CHOICE_TAG_POWER_UP)
+	ChoiceChip.enabled_choice_tags = tags
 
 func _memory_slots_in_program() -> Array[int]:
 	var slots: Array[int] = []
@@ -104,6 +116,8 @@ func _memory_slots_in_program() -> Array[int]:
 	var snake_level := _level as SnakeLevel
 	if snake_level and snake_level.wait_scale_slot >= 0:
 		slots.append(snake_level.wait_scale_slot)
+	if snake_level and snake_level.wait_time_slot >= 0:
+		slots.append(snake_level.wait_time_slot)
 	if snake_level and snake_level.food_count_slot >= 0:
 		slots.append(snake_level.food_count_slot)
 	for instruction in _program.instructions:

@@ -29,7 +29,8 @@ func reset() -> void:
 	state.reset(
 		snake_level.effective_grid_size() if snake_level else SnakeState.DEFAULT_GRID_SIZE,
 		snake_level.start_length if snake_level else 3,
-		snake_level.food_seed if snake_level else 1
+		snake_level.board_seed() if snake_level else 1,
+		snake_level.has_power_up if snake_level else false
 	)
 	_steps_since_tick = 0
 	_waiting_target = -1
@@ -100,6 +101,9 @@ func step() -> StepAction:
 				return _finish(action, false, "This IF is missing its closing brace.")
 			if not _condition_holds(inst.param):
 				pc = closing
+		InstructionDef.Op.IF_ABOVE_ZERO:
+			if not _exec_if_above_zero(action, inst):
+				return action
 		InstructionDef.Op.END_IF:
 			pass
 		InstructionDef.Op.FACE:
@@ -118,6 +122,12 @@ func step() -> StepAction:
 			_exec_eat(action)
 		InstructionDef.Op.GROW:
 			state.grow()
+		InstructionDef.Op.SHIELD:
+			_exec_shield(action)
+		InstructionDef.Op.WRAP:
+			action.board_changed = state.wrap_head()
+		InstructionDef.Op.CHIME, InstructionDef.Op.BOOM:
+			action.sound = inst.op
 		InstructionDef.Op.GAME_OVER:
 			_finish(action, false, "Game over! Score: %d" % state.score)
 		_:
@@ -158,7 +168,19 @@ func _exec_tick(action: SnakeStepAction, inst: Instruction) -> void:
 	state.clear_keys()
 	_steps_since_tick = 0
 	var speed := 1
+	var seconds := maxf(0.0, inst.param / 10.0)
 	var snake_level := _level as SnakeLevel
+	if snake_level and snake_level.wait_time_slot >= 0:
+		var time_slot := snake_level.wait_time_slot
+		if not _valid_tile(action, time_slot):
+			return
+		if memory_key_flags[time_slot] or memory[time_slot] == StepAction.NULL_VALUE:
+			_finish(action, false, "[%d] needs a number. WRITE a number into [%d]." % [time_slot, time_slot])
+			return
+		if memory[time_slot] < 0:
+			_finish(action, false, "WAIT time can't go below 0. [%d] is %d." % [time_slot, memory[time_slot]])
+			return
+		seconds = memory[time_slot] / 10.0
 	if snake_level and snake_level.wait_scale_slot >= 0:
 		var slot := snake_level.wait_scale_slot
 		if not _valid_tile(action, slot):
@@ -167,7 +189,7 @@ func _exec_tick(action: SnakeStepAction, inst: Instruction) -> void:
 			_finish(action, false, "[%d] needs a number of 1 or more. WRITE a number into [%d]." % [slot, slot])
 			return
 		speed = memory[slot]
-	action.wait_seconds = maxf(0.0, inst.param / 10.0) / float(speed)
+	action.wait_seconds = seconds / float(speed)
 	var target := _program.index_of_id(inst.jump_target_id)
 	_waiting_target = target if target != -1 else pc + 1
 
@@ -192,6 +214,7 @@ func _condition_holds(condition: int) -> bool:
 		InstructionDef.Condition.ON_FOOD: return state.head_on_food()
 		InstructionDef.Condition.ON_TAIL: return state.head_on_tail()
 		InstructionDef.Condition.ON_WALL: return state.head_on_wall()
+		InstructionDef.Condition.ON_POWER_UP: return state.head_on_power_up()
 	return false
 
 func _exec_face(action: SnakeStepAction, inst: Instruction) -> void:
@@ -236,6 +259,11 @@ func _exec_bump_memory(action: SnakeStepAction, inst: Instruction) -> void:
 		_finish(action, false, "That memory slot is empty. WRITE a number first.")
 		return
 	var delta := 1 if inst.op == InstructionDef.Op.BUMP_UP else -1
+	var snake_level := _level as SnakeLevel
+	# WAIT time can't be negative, so counting it below 0 stops the game.
+	if snake_level and inst.address == snake_level.wait_time_slot and memory[inst.address] + delta < 0:
+		_finish(action, false, "WAIT time can't go below 0. [%d] would become %d." % [inst.address, memory[inst.address] + delta])
+		return
 	memory[inst.address] += delta
 	memory_key_flags[inst.address] = false
 	action.address = inst.address
@@ -256,6 +284,30 @@ func _exec_move(action: SnakeStepAction, inst: Instruction) -> void:
 		_finish(action, false, "The snake left the board! Use if [wall] to catch it.")
 		return
 	state.move()
+	action.board_changed = true
+
+## Skip to the closing brace unless the slot holds a number above 0. A key
+## or an empty slot counts as "not above 0" so the brace is simply skipped.
+## Returns false when the step halted (bad slot or missing brace).
+func _exec_if_above_zero(action: SnakeStepAction, inst: Instruction) -> bool:
+	var closing := _program.matching_end_if(pc)
+	if closing < 0:
+		_finish(action, false, "This IF is missing its closing brace.")
+		return false
+	if not _valid_tile(action, inst.address):
+		return false
+	var value := memory[inst.address]
+	var above_zero := not memory_key_flags[inst.address] and value != StepAction.NULL_VALUE and value > 0
+	if not above_zero:
+		pc = closing
+	return true
+
+## The engine only moves the power-up; remembering that it was taken (and for
+## how long) is left to the student's program.
+func _exec_shield(action: SnakeStepAction) -> void:
+	if not state.collect_power_up():
+		_finish(action, false, "There's no power-up under the head. Check if [power-up] first.")
+		return
 	action.board_changed = true
 
 func _exec_eat(action: SnakeStepAction) -> void:

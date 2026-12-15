@@ -218,6 +218,10 @@ func initial_delay() -> float:
 func initial_speed_fraction() -> float:
 	return INITIAL_SPEED_FRACTION
 
+## Move the slider from code; emits the same signals as dragging it.
+func set_speed_fraction(fraction: float) -> void:
+	_slider.value = fraction
+
 func set_speed_visible(show_speed: bool) -> void:
 	if _speed_group:
 		_speed_group.visible = show_speed

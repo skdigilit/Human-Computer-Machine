@@ -249,7 +249,7 @@ func _build_tiles(level: Level) -> void:
 		_content_root.add_child(tile)
 
 		var idx := Label.new()
-		idx.text = str(i)
+		idx.text = "[%d]" % i
 		idx.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		idx.add_theme_color_override("font_color", salmon)
 		idx.set_meta("base_font_size", TILE_INDEX_FONT_SIZE)

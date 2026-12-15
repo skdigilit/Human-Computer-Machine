@@ -14,3 +14,6 @@ var memory_key_flags: Array[bool] = []
 var board_changed: bool = false
 ## True when this step ate food, for the score pop.
 var ate: bool = false
+## Sound command this step ran (InstructionDef.Op.CHIME / BOOM), or NO_SOUND.
+const NO_SOUND := -1
+var sound: int = NO_SOUND

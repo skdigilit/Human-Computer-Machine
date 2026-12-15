@@ -1,0 +1,110 @@
+class_name PixelDrawingStore
+extends RefCounted
+
+## Owns the folder of .saksm files and remembers which one is open. Opening,
+## dropping or starting a drawing never overwrites another drawing's file.
+## Both paths are passed in so tests can use a temporary folder.
+
+const FOLDER_NAME := "Pixel Editor"
+const DEFAULT_STATE_PATH := "user://pixel_editor.json"
+const FALLBACK_FOLDER := "user://pixel_drawings"
+const NEW_NAME := "drawing"
+const STATE_KEY := "current_file"
+
+var folder: String
+var current_path: String = ""
+var _state_path: String
+
+func _init(p_folder: String, p_state_path: String) -> void:
+	folder = p_folder
+	_state_path = p_state_path
+	if FileAccess.file_exists(_state_path):
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(_state_path))
+		if parsed is Dictionary:
+			current_path = String(parsed.get(STATE_KEY, ""))
+	if current_path.is_empty():
+		start_new()
+
+## Documents/Pixel Editor, where a teacher can find the files easily.
+static func default_folder() -> String:
+	var documents := OS.get_system_dir(OS.SYSTEM_DIR_DOCUMENTS)
+	if not documents.is_empty():
+		var wanted := documents.path_join(FOLDER_NAME)
+		if DirAccess.make_dir_recursive_absolute(wanted) == OK:
+			return wanted
+	return ProjectSettings.globalize_path(FALLBACK_FOLDER)
+
+func current_name() -> String:
+	return current_path.get_file()
+
+func has_file() -> bool:
+	return FileAccess.file_exists(current_path)
+
+## Read the open drawing. Both fields stay empty when nothing is saved yet.
+func load_current() -> SaksmFile.ReadResult:
+	if not has_file():
+		return SaksmFile.ReadResult.new()
+	var result := _read(current_path)
+	if not result.error.is_empty():
+		result.error = "%s has a mistake. %s" % [current_name(), result.error]
+	return result
+
+## Write the open drawing. Returns "" on success or a message to show.
+func save(drawing: PixelDrawing, palette: Array[int]) -> String:
+	var text := SaksmFile.write(drawing, palette)
+	if has_file() and FileAccess.get_file_as_string(current_path) == text:
+		return ""
+	DirAccess.make_dir_recursive_absolute(current_path.get_base_dir())
+	var file := FileAccess.open(current_path, FileAccess.WRITE)
+	if file == null:
+		return "Could not save %s: %s." % [current_name(), error_string(FileAccess.get_open_error())]
+	if not file.store_string(text):
+		return "Could not save %s. Is the disk full?" % current_name()
+	return ""
+
+## Switch to a fresh file name; the file itself appears on the first SAVE.
+func start_new() -> void:
+	_set_current(_unused_path(NEW_NAME))
+
+## Open a dropped file. One from elsewhere is copied into our folder first, so
+## drawing on it never changes the original. Returns "" or a message to show.
+func open_dropped(path: String) -> String:
+	if path.get_extension().to_lower() != SaksmFile.EXTENSION:
+		return "Only .%s drawings can be dropped here." % SaksmFile.EXTENSION
+	var result := _read(path)
+	if not result.error.is_empty():
+		return "%s can't be opened. %s" % [path.get_file(), result.error]
+	if path.get_base_dir().simplify_path() == folder.simplify_path():
+		_set_current(path)
+		return ""
+	DirAccess.make_dir_recursive_absolute(folder)
+	var copy_path := _unused_path(path.get_file().get_basename())
+	if DirAccess.copy_absolute(path, copy_path) != OK:
+		return "Could not copy %s into %s." % [path.get_file(), folder]
+	_set_current(copy_path)
+	return ""
+
+func _read(path: String) -> SaksmFile.ReadResult:
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null:
+		var result := SaksmFile.ReadResult.new()
+		result.error = "It could not be read."
+		return result
+	return SaksmFile.read(file.get_as_text())
+
+## "name.saksm", then "name 2.saksm" and so on, whichever is free first.
+func _unused_path(base_name: String) -> String:
+	var path := folder.path_join("%s.%s" % [base_name, SaksmFile.EXTENSION])
+	var number := 2
+	while FileAccess.file_exists(path):
+		path = folder.path_join("%s %d.%s" % [base_name, number, SaksmFile.EXTENSION])
+		number += 1
+	return path
+
+func _set_current(path: String) -> void:
+	current_path = path
+	var file := FileAccess.open(_state_path, FileAccess.WRITE)
+	if file == null:
+		push_warning("Could not remember the open drawing.")
+		return
+	file.store_string(JSON.stringify({STATE_KEY: current_path}, "\t"))

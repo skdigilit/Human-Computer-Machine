@@ -17,6 +17,7 @@ const MANUAL_WAIT_MINIMUM_SECONDS := 1.0
 const HUD_HEIGHT := 136.0
 const GRID_LINE_ALPHA := 0.08
 const FOOD_COLOR := VisualTheme.CORAL
+const POWER_UP_COLOR := "#F2C94C"
 const SNAKE_COLOR := VisualTheme.PAPER
 const HEAD_COLOR := "#FFFFFF"
 const BOARD_COLOR := VisualTheme.ROOM_FLOOR
@@ -33,6 +34,9 @@ var _memory_values: Array[int] = []
 var _memory_key_flags: Array[bool] = []
 var _visible_memory_slots: Array[int] = [0]
 var _food_icon: Texture2D
+var _power_up_icon: Texture2D
+## Plays the CHIME / BOOM commands; one player, so a new sound cuts the last.
+var _sound_player: AudioStreamPlayer
 ## Hidden countdown driving wait timing and instruction-block progress.
 var _wait_bar: WaitBar
 ## Program line of the wait currently counting down (-1 when none).
@@ -42,6 +46,9 @@ func _init() -> void:
 	clip_contents = true
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_food_icon = SFSymbols.texture("carrot.fill", Color.html(FOOD_COLOR))
+	_power_up_icon = SFSymbols.texture("bolt.fill", Color.html(POWER_UP_COLOR))
+	_sound_player = AudioStreamPlayer.new()
+	add_child(_sound_player)
 	_wait_bar = WaitBar.new()
 	_wait_bar.progress.connect(_on_wait_progress)
 	add_child(_wait_bar)
@@ -59,7 +66,7 @@ func setup(level: Level) -> void:
 	_level = level as SnakeLevel
 	_state = SnakeState.new()
 	if _level:
-		_state.reset(_level.effective_grid_size(), _level.start_length, _level.food_seed)
+		_state.reset(_level.effective_grid_size(), _level.start_length, _level.board_seed(), _level.has_power_up)
 	else:
 		_state.reset(SnakeState.DEFAULT_GRID_SIZE, 3, 1)
 	_memory_values.clear()
@@ -84,12 +91,22 @@ func animate(action: StepAction) -> void:
 	_memory_key_flags = snake_action.memory_key_flags.duplicate()
 	_refresh_hud()
 	queue_redraw()
+	if snake_action.sound != SnakeStepAction.NO_SOUND:
+		_play_sound(snake_action.sound)
 	if snake_action.wait_seconds > 0.0:
 		_wait_line = snake_action.line_index
 		_wait_bar.start(snake_action.wait_seconds)
 		_wait_bar.hide()
 		await _wait_bar.finished
 		_wait_line = -1
+
+## Start the sound for a CHIME / BOOM step without holding up the program.
+func _play_sound(op: int) -> void:
+	var stream := SnakeSoundBank.stream_for(op)
+	if stream == null:
+		return
+	_sound_player.stream = stream
+	_sound_player.play()
 
 ## Repeated STEP presses must not shorten the countdown.
 func speed_up_current_animation() -> void:
@@ -148,6 +165,7 @@ func _apply_memory_visibility() -> void:
 		highest = maxi(highest, slot)
 	if _level != null:
 		highest = maxi(highest, maxi(_level.wait_scale_slot, _level.food_count_slot))
+		highest = maxi(highest, _level.wait_time_slot)
 	for i in _memory_boxes.size():
 		var column := _memory_boxes[i].get_parent().get_parent() as Control
 		column.visible = i <= highest
@@ -188,7 +206,7 @@ func _add_hud_slot(row: HBoxContainer, index: int, memory_style: bool, descripti
 	frame.tooltip_text = description
 	column.add_child(frame)
 	var box := NumberBox.new()
-	var edge := VisualTheme.scaled(48.0, 38.0, 80.0)
+	var edge := VisualTheme.scaled(58.0, 46.0, 96.0)
 	box.custom_minimum_size = Vector2(edge, edge)
 	box.size = Vector2(edge, edge)
 	box.pivot_offset = Vector2.ONE * edge * 0.5
@@ -264,6 +282,13 @@ func _draw() -> void:
 		else:
 			draw_rect(food_rect, Color.html(FOOD_COLOR))
 
+	if _state.has_power_up and _state.is_inside(_state.power_up):
+		var power_rect := _cell_rect(_state.power_up).grow(-edge * 0.08)
+		if _power_up_icon and edge >= 10.0:
+			draw_texture_rect(_power_up_icon, power_rect, false)
+		else:
+			draw_rect(power_rect, Color.html(POWER_UP_COLOR))
+
 	var inset := -maxf(1.0, edge * 0.06)
 	for i in range(_state.body.size() - 1, -1, -1):
 		var cell := _state.body[i]
@@ -277,7 +302,7 @@ func _draw() -> void:
 
 	draw_rect(board, Color.html(BOARD_FRAME), false, VisualTheme.scaled(4.0, 2.0, 12.0))
 
-## The direction slot 0 holds, so the arrow shows what the program has stored
+## The direction slot [0] holds, so the arrow shows what the program has stored
 ## rather than jumping ahead to a MOVE that hasn't executed yet. Falls back to
 ## the snake's actual heading when the slot holds no direction yet.
 func _memory_heading() -> InstructionDef.Direction:

@@ -64,7 +64,7 @@ static func add_one_room() -> Level:
 	level.title = "Add One Room"
 	level.briefing = (
 		"Send every number after adding ONE.\n\n"
-		+ "Tile 0 already holds a 1. Use ADD, then loop back for the next box."
+		+ "Tile [0] already holds a 1. Use ADD, then loop back for the next box."
 	)
 	level.inbox = [2, 5, 8] as Array[int]
 	level.expected_outbox = [3, 6, 9] as Array[int]
@@ -84,7 +84,7 @@ static func rainy_summer() -> Level:
 	level.title = "Rainy Summer"
 	level.briefing = (
 		"Numbers arrive in PAIRS. Add each pair together and send the total.\n\n"
-		+ "Place the first number on tile 0. Pick up the second number, ADD tile 0, "
+		+ "Place the first number on tile [0]. Pick up the second number, ADD tile [0], "
 		+ "then OUTBOX the result."
 	)
 	level.inbox = [2, 3, 5, 1, -2, 4] as Array[int]
@@ -146,7 +146,7 @@ static func countdown() -> Level:
 	level.title = "Countdown"
 	level.briefing = (
 		"For each number, count down to ZERO and send every smaller number.\n\n"
-		+ "Example: a 3 should send 2, 1, 0. Place the number on tile 0, then use "
+		+ "Example: a 3 should send 2, 1, 0. Place the number on tile [0], then use "
 		+ "TAKE 1 and IF ZERO."
 	)
 	level.inbox = [3, 2] as Array[int]
@@ -168,8 +168,8 @@ static func tripler_room() -> Level:
 	level.title = "Tripler Room"
 	level.briefing = (
 		"Send each number multiplied by THREE.\n\n"
-		+ "Place the number on tile 0. TAKE 1 and ADD 1 on that tile to hold a copy "
-		+ "while leaving the same number on the tile. Then ADD tile 0 twice."
+		+ "Place the number on tile [0]. TAKE 1 and ADD 1 on that tile to hold a copy "
+		+ "while leaving the same number on the tile. Then ADD tile [0] twice."
 	)
 	level.inbox = [2, -3, 4] as Array[int]
 	level.expected_outbox = [6, -9, 12] as Array[int]
@@ -191,7 +191,7 @@ static func octoplier_suite() -> Level:
 	level.title = "Octoplier Suite"
 	level.briefing = (
 		"Send each number multiplied by EIGHT.\n\n"
-		+ "Use the same tile-copy trick from Tripler Room, then keep adding tile 0 "
+		+ "Use the same tile-copy trick from Tripler Room, then keep adding tile [0] "
 		+ "until the held number is eight times larger."
 	)
 	level.inbox = [1, -2, 3] as Array[int]
@@ -307,7 +307,7 @@ static func absolute_positivity() -> Level:
 	level.briefing = (
 		"Send the absolute value of every number. Positive numbers and zero stay "
 		+ "the same; negative numbers must become positive.\n\n"
-		+ "Tile 1 holds zero. For a negative number, store it and subtract it "
+		+ "Tile [1] holds zero. For a negative number, store it and subtract it "
 		+ "from zero."
 	)
 	level.inbox = [4, -7, 0, 3] as Array[int]
@@ -334,7 +334,7 @@ static func exclusive_lounge() -> Level:
 	level.briefing = (
 		"Numbers arrive in PAIRS. Send ZERO when both numbers have the same sign, "
 		+ "or ONE when their signs differ.\n\n"
-		+ "Use IF MINUS to follow a separate path for each sign. Tiles 4-7 hold "
+		+ "Use IF MINUS to follow a separate path for each sign. Tiles [4]-[7] hold "
 		+ "the answers for the four pairs."
 	)
 	level.inbox = [3, 8, -2, -7, 4, -1, -5, 6] as Array[int]
@@ -524,8 +524,8 @@ static func mod_module() -> Level:
 	level.title = "Mod Module"
 	level.briefing = (
 		"Send the REMAINDER left after dividing each number by THREE.\n\n"
-		+ "Tile 0 holds a 3. Repeatedly TAKE AWAY tile 0. When the result is minus, "
-		+ "ADD tile 0 once to recover the remainder."
+		+ "Tile [0] holds a 3. Repeatedly TAKE AWAY tile [0]. When the result is minus, "
+		+ "ADD tile [0] once to recover the remainder."
 	)
 	level.inbox = [8, 4, 12, 2] as Array[int]
 	level.expected_outbox = [2, 1, 0, 2] as Array[int]
@@ -543,7 +543,7 @@ static func mod_module() -> Level:
 	return level
 
 ## "The Sorting Floor" — grab three numbers from the inbox and send them to the
-## outbox from smallest to largest. Tile 3 is free to use as swap scratch space.
+## outbox from smallest to largest. Tile [3] is free to use as swap scratch space.
 ##
 ## Solvable with compare-and-swap: subtract two stored values and use
 ## jump-if-negative to decide whether they are already in order.
@@ -555,8 +555,8 @@ static func sorting_floor() -> Level:
 		+ "1. Drag moves into the list below.\n"
 		+ "2. Tap a small tile number to change it.\n"
 		+ "3. Press RUN and watch your helper!\n\n"
-		+ "Hint: place numbers on tiles 0-2. Picking a tile copies its value. "
-		+ "Tile 3 is a spare."
+		+ "Hint: place numbers on tiles [0]-[2]. Picking a tile copies its value. "
+		+ "Tile [3] is a spare."
 	)
 	level.inbox = [5, 1, 3] as Array[int]
 	level.expected_outbox = [1, 3, 5] as Array[int]

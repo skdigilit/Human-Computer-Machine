@@ -34,6 +34,7 @@ var program: Program
 var memory_size: int = 0
 var _memory_values_snapshot: Array[int] = []
 var _wait_scale_slot: int = -1
+var _wait_time_slot: int = -1
 var _memory_key_snapshot: Array[bool] = []
 
 var _scroll: ScrollContainer
@@ -270,7 +271,7 @@ func rebuild() -> void:
 		if inst.op == InstructionDef.Op.END_IF:
 			depth = maxi(0, depth - 1)
 		rows.append(_make_row(i, inst, depth))
-		if inst.op == InstructionDef.Op.IF:
+		if InstructionDef.opens_brace(inst.op):
 			depth += 1
 
 	for target_index in program.size():
@@ -372,8 +373,9 @@ func _make_row(index: int, inst: Instruction, depth: int = 0) -> Control:
 	return row
 
 ## Snake updates the value shown beside each MOVE's memory address.
-func set_memory_snapshot(values: Array[int], key_flags: Array[bool], wait_scale_slot: int = -1) -> void:
+func set_memory_snapshot(values: Array[int], key_flags: Array[bool], wait_scale_slot: int = -1, wait_time_slot: int = -1) -> void:
 	_wait_scale_slot = wait_scale_slot
+	_wait_time_slot = wait_time_slot
 	_memory_values_snapshot = values.duplicate()
 	_memory_key_snapshot = key_flags.duplicate()
 	for block in _blocks:
@@ -388,6 +390,10 @@ func _update_wait_preview(block: InstructionBlock) -> void:
 	var value := _memory_values_snapshot[slot] if slot >= 0 and slot < _memory_values_snapshot.size() else StepAction.NULL_VALUE
 	var is_key := _memory_key_snapshot[slot] if slot >= 0 and slot < _memory_key_snapshot.size() else false
 	block.set_wait_preview(slot, value, is_key)
+	var time_slot := _wait_time_slot
+	var time_value := _memory_values_snapshot[time_slot] if time_slot >= 0 and time_slot < _memory_values_snapshot.size() else StepAction.NULL_VALUE
+	var time_is_key := _memory_key_snapshot[time_slot] if time_slot >= 0 and time_slot < _memory_key_snapshot.size() else false
+	block.set_wait_time_preview(time_slot, time_value, time_is_key)
 
 func _update_move_preview(block: InstructionBlock) -> void:
 	var address := block.instruction.address
@@ -581,7 +587,7 @@ func drop_at(global_point: Vector2, data: Variant) -> void:
 			var index := _insert_index(global_point.y)
 			var inst := Instruction.new(data[InstructionBlock.DRAG_OP])
 			program.insert_at(index, inst)
-			if inst.op == InstructionDef.Op.IF:
+			if InstructionDef.opens_brace(inst.op):
 				program.insert_at(index + 1, Instruction.new(InstructionDef.Op.END_IF))
 		InstructionBlock.DRAG_REORDER:
 			_apply_reorder(data[InstructionBlock.DRAG_BLOCK], global_point)
@@ -947,7 +953,7 @@ func _draw_if_braces() -> void:
 	])
 	for i in _blocks.size():
 		var block := _blocks[i]
-		if block.op != InstructionDef.Op.IF:
+		if not InstructionDef.opens_brace(block.op):
 			continue
 		var points := _if_outline(i)
 		if points.is_empty():

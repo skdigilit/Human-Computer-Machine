@@ -42,7 +42,7 @@ func to_text() -> String:
 	if has_param():
 		text += " [" + InstructionDef.param_text_for(op, param) + "]"
 	if uses_address():
-		text += " " + str(address)
+		text += " [" + str(address) + "]"
 	elif is_jump():
 		text += " ->#" + str(jump_target_id)
 	return text

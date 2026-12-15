@@ -11,6 +11,11 @@ signal choice_changed()
 const ICON_TINT := "#3A3526"
 const MENU_ICON_TINT := "#F7F2DE"
 
+## Choice tags (InstructionDef.CHOICE_TAG) the current level offers. A tagged
+## choice stays out of the menu unless its tag is listed here, so a board with
+## no power-up never offers "on power-up". Set by the game per level.
+static var enabled_choice_tags: Array[String] = []
+
 var instruction: Instruction
 var _choices: Array[Dictionary] = []
 var _menu: PopupMenu
@@ -49,7 +54,7 @@ func refresh() -> void:
 		text = "?"
 		return
 	text = ""
-	icon = SFSymbols.texture(String(choice["icon"]), Color.html(ICON_TINT))
+	icon = _choice_texture(choice, ICON_TINT)
 	tooltip_text = String(choice["label"])
 
 func _current_choice() -> Dictionary:
@@ -64,9 +69,25 @@ func _rebuild_menu() -> void:
 	_menu.add_theme_constant_override("icon_max_width", int(font_size * 1.4))
 	for i in _choices.size():
 		var choice := _choices[i]
-		_menu.add_icon_item(SFSymbols.texture(String(choice["icon"]), Color.html(MENU_ICON_TINT)), String(choice["label"]), i)
+		if not _is_offered(choice):
+			continue
+		_menu.add_icon_item(_choice_texture(choice, MENU_ICON_TINT), String(choice["label"]), i)
 
+## A choice's picture: a swatch for a colour, otherwise its tinted symbol.
+static func _choice_texture(choice: Dictionary, tint: String) -> Texture2D:
+	if choice.has(PixelColors.KEY_COLOR):
+		return PixelColors.swatch_texture(String(choice[PixelColors.KEY_COLOR]))
+	return SFSymbols.texture(String(choice["icon"]), Color.html(tint))
+
+## Untagged choices are always offered; tagged ones only when the level enables the tag.
+static func _is_offered(choice: Dictionary) -> bool:
+	if not choice.has(InstructionDef.CHOICE_TAG):
+		return true
+	return enabled_choice_tags.has(String(choice[InstructionDef.CHOICE_TAG]))
+
+## The menu is rebuilt on open so it always matches the current level's tags.
 func _open_menu() -> void:
+	_rebuild_menu()
 	_menu.position = Vector2i(get_screen_position() + Vector2(0.0, size.y))
 	_menu.popup()
 

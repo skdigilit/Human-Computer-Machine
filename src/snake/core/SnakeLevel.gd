@@ -14,14 +14,33 @@ var target_score: int = 5
 ## Seed for food placement so every RESET (and every headless test) plays the
 ## same. Levels pick their own so they don't all start with food in one spot.
 var food_seed: int = 1
+## Seed rolled for the current run so food and power-ups land somewhere new on
+## every RESET; 0 means none was rolled, so food_seed is used (headless tests).
+var _rolled_seed: int = 0
 ## Optional writable speed divisor for WAIT; -1 keeps fixed waits.
 var wait_scale_slot: int = -1
+## Optional slot whose value ÷ 10 is every WAIT's time in seconds, replacing
+## the block's own time; -1 keeps the time chosen on the WAIT block.
+var wait_time_slot: int = -1
 ## Optional slot the VM keeps in sync with how much food has been eaten so
 ## far; -1 means the level's briefing doesn't state a food count to track.
 var food_count_slot: int = -1
 
+## Whether a power-up sits on the board alongside the food. The engine only
+## places it and lets SHIELD pick it up; what it does is the student's code.
+var has_power_up: bool = false
+
 ## Set from Settings by SnakeGame; applies to every level whose grid_size is 0.
 static var grid_size_override: int = SnakeState.DEFAULT_GRID_SIZE
+
+## Pick a fresh random seed so the next board places food and the power-up
+## at new random cells. Called once per RESET so preview and VM agree.
+func roll_board_seed() -> void:
+	_rolled_seed = randi_range(1, 0x7fffffff)
+
+## Seed for placing food and the power-up on the board.
+func board_seed() -> int:
+	return _rolled_seed if _rolled_seed != 0 else food_seed
 
 ## Grid size after applying the Settings override.
 func effective_grid_size() -> int:

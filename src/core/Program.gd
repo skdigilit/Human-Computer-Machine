@@ -76,11 +76,11 @@ static func from_data(data: Array) -> Program:
 ## The flat save format keeps old opcode values and jump targets intact.
 ## Matching braces are structural, so nested blocks need no saved length.
 func matching_end_if(index: int) -> int:
-	if index < 0 or index >= size() or instructions[index].op != InstructionDef.Op.IF:
+	if index < 0 or index >= size() or not InstructionDef.opens_brace(instructions[index].op):
 		return -1
 	var depth := 0
 	for i in range(index, size()):
-		if instructions[i].op == InstructionDef.Op.IF:
+		if InstructionDef.opens_brace(instructions[i].op):
 			depth += 1
 		elif instructions[i].op == InstructionDef.Op.END_IF:
 			depth -= 1

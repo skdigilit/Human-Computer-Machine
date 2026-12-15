@@ -32,6 +32,20 @@ enum Op {
 	IF,           ## Snake: execute the enclosed commands when the condition holds.
 	END_IF,       ## Structural closing brace; created with IF.
 	GROW,         ## Snake: keep one extra tail cell on the next move.
+	SHIELD,       ## Snake: pick up the shield power-up under the head (its effect is the student's code).
+	WRAP,         ## Snake: bring a head that left the board back in from the opposite edge.
+	IF_ABOVE_ZERO, ## Snake: execute the enclosed commands when a memory slot holds more than 0.
+	CHIME,        ## Snake: play a short happy sound.
+	BOOM,         ## Snake: play a low crash sound.
+	# --- Pixel editor mode (see src/pixel).
+	GRID,         ## Pixel: make the drawing grid, bringing the saved picture back.
+	ADD_COLOR,    ## Pixel: put a colour in the next palette memory slot.
+	IF_CLICK,     ## Pixel: execute the enclosed commands when the click landed on the chosen target.
+	PICK_COLOR,   ## Pixel: copy the clicked palette colour into the brush memory.
+	PAINT,        ## Pixel: colour the clicked cell with the brush.
+	SAVE,         ## Pixel: write the drawing to its .saksm file.
+	LOOP,         ## Pixel: wait for a mouse click, then continue from the target line.
+	READ_MOUSE,   ## Pixel: copy where the click was into the X and Y mouse memory.
 }
 
 ## How an instruction consumes its operand, used by the UI to decide what kind
@@ -58,10 +72,19 @@ enum Condition {
 	ON_FOOD,  ## The head sits on the food.
 	ON_TAIL,  ## The head ran into the snake's own body.
 	ON_WALL,  ## The head left the grid.
+	ON_POWER_UP, ## The head sits on the power-up.
 }
 
 ## Snake headings, in menu order (also the Instruction.param for FACE).
 enum Direction { LEFT, UP, RIGHT, DOWN }
+
+## What a mouse click can land on in the pixel editor (the Instruction.param
+## for IF_CLICK, in menu order).
+enum ClickTarget { PALETTE, GRID }
+
+## Grid sizes the GRID block steps through, in cells per side.
+const GRID_STEPPER_STEP := 4
+const GRID_STEPPER_DEFAULT := 16
 
 ## Stepper values are stored as integer tenths of a second so save files stay
 ## all-int and repeated +/- presses never drift.
@@ -83,6 +106,13 @@ const COLOR_JUMP := "#7B86C4"
 const COLOR_TICK := "#9B6BC9"
 const COLOR_SNAKE := "#3FA37A"
 const COLOR_END := "#B9485C"
+## Gold for the sound blocks, so noise-makers stand apart from snake actions.
+const COLOR_SOUND := "#C9A227"
+
+## Tag on a choice that only makes sense on boards with a power-up; ChoiceChip
+## hides tagged choices unless the level enables them.
+const CHOICE_TAG := "tag"
+const CHOICE_TAG_POWER_UP := "power_up"
 
 ## The family glyph shown alongside a command so the action reads at a glance:
 ## arrows for I/O, vertical arrows for memory, +/- for math, the hook for jump.
@@ -114,6 +144,17 @@ static func icon_for(op: Op) -> String:
 		Op.EAT: return "fork.knife"
 		Op.GROW: return "scribble"
 		Op.GAME_OVER: return "flag.checkered"
+		Op.SHIELD: return "shield.fill"
+		Op.WRAP: return "arrow.left.arrow.right"
+		Op.CHIME: return "music.note"
+		Op.BOOM: return "burst.fill"
+		Op.GRID: return "squareshape.split.3x3"
+		Op.ADD_COLOR: return "paintpalette.fill"
+		Op.PICK_COLOR: return "eyedropper"
+		Op.PAINT: return "paintbrush.fill"
+		Op.SAVE: return "square.and.arrow.down.fill"
+		Op.LOOP: return "repeat"
+		Op.READ_MOUSE: return "computermouse.fill"
 	return ""
 
 ## The command word, lowercase one-words matching the design system's style.
@@ -142,6 +183,19 @@ static func word_for(op: Op) -> String:
 		Op.WRITE: return "write"
 		Op.FACE_FROM: return "face from"
 		Op.KEY_PRESS: return "key press"
+		Op.SHIELD: return "shield"
+		Op.WRAP: return "wrap"
+		Op.IF_ABOVE_ZERO: return "if"
+		Op.CHIME: return "chime"
+		Op.BOOM: return "boom"
+		Op.GRID: return "grid"
+		Op.ADD_COLOR: return "add color"
+		Op.IF_CLICK: return "if click on"
+		Op.PICK_COLOR: return "pick color"
+		Op.PAINT: return "paint"
+		Op.SAVE: return "save"
+		Op.LOOP: return "loop"
+		Op.READ_MOUSE: return "read mouse"
 	return "?"
 
 ## Whether the glyph precedes the word. Outbox trails its arrow ("outbox ->")
@@ -161,18 +215,20 @@ static func color_for(op: Op) -> Color:
 	match op:
 		Op.INBOX:
 			return Color.html(COLOR_IO)
-		Op.OUTBOX:
+		Op.OUTBOX, Op.SAVE:
 			return Color.html(COLOR_OUTBOX)
-		Op.COPYFROM, Op.COPYTO, Op.WRITE, Op.FACE_FROM, Op.KEY_PRESS:
+		Op.COPYFROM, Op.COPYTO, Op.WRITE, Op.FACE_FROM, Op.KEY_PRESS, Op.ADD_COLOR, Op.PICK_COLOR, Op.READ_MOUSE:
 			return Color.html(COLOR_MEMORY)
 		Op.ADD, Op.SUB, Op.BUMP_UP, Op.BUMP_DOWN:
 			return Color.html(COLOR_MATH)
-		Op.JUMP, Op.JUMP_IF_ZERO, Op.JUMP_IF_NEG, Op.JUMP_IF, Op.IF, Op.END_IF:
+		Op.JUMP, Op.JUMP_IF_ZERO, Op.JUMP_IF_NEG, Op.JUMP_IF, Op.IF, Op.IF_ABOVE_ZERO, Op.IF_CLICK, Op.END_IF:
 			return Color.html(COLOR_JUMP)
-		Op.TICK:
+		Op.TICK, Op.LOOP:
 			return Color.html(COLOR_TICK)
-		Op.FACE, Op.MOVE, Op.EAT, Op.GROW:
+		Op.FACE, Op.MOVE, Op.EAT, Op.GROW, Op.SHIELD, Op.WRAP, Op.PAINT, Op.GRID:
 			return Color.html(COLOR_SNAKE)
+		Op.CHIME, Op.BOOM:
+			return Color.html(COLOR_SOUND)
 		Op.GAME_OVER:
 			return Color.html(COLOR_END)
 	return Color.WHITE
@@ -227,14 +283,40 @@ static func tooltip_for(op: Op) -> String:
 			return "face from [slot]\nTurn using the direction stored in this memory slot."
 		Op.KEY_PRESS:
 			return "key press [slot]\nStart recording every printable or arrow key in this memory slot, even during WAIT. A key pressed earlier is copied here when this line runs."
+		Op.SHIELD:
+			return "shield\nPick up the shield power-up under the head. A new one appears somewhere else.\nThe shield only works if your program remembers it: WRITE a number into a slot."
+		Op.WRAP:
+			return "wrap\nIf the head has gone past a wall, bring it back in from the opposite side.\nDoes nothing while the head is still on the board."
+		Op.IF_ABOVE_ZERO:
+			return "if [slot] > 0\nRun the commands inside the brace only when this memory slot holds a number bigger than 0.\nClick the number to choose the slot."
+		Op.CHIME:
+			return "chime\nPlay a short happy sound."
+		Op.BOOM:
+			return "boom\nPlay a low crash sound."
+		Op.GRID:
+			return "grid [size]\nMake a grid of cells to draw on. If there is a saved drawing, it comes back.\nUse - and + to change the size."
+		Op.ADD_COLOR:
+			return "add color [color]\nPut a color in the next free slot of the palette memory.\nClick the color to choose another one."
+		Op.IF_CLICK:
+			return "if click on [place]\nRun the commands inside the brace only when the place in the mouse memory X and Y is on the palette or the grid.\nClick the picture to choose."
+		Op.PICK_COLOR:
+			return "pick color\nCopy the palette color in the mouse memory into the brush memory."
+		Op.PAINT:
+			return "paint\nColor the cell at X, Y with the color in the brush memory."
+		Op.SAVE:
+			return "save\nWrite the drawing into its .saksm file."
+		Op.LOOP:
+			return "loop ->\nKeep checking the mouse. When it clicks, go back to the arrow's target.\nUse READ MOUSE there to find out where the click was."
+		Op.READ_MOUSE:
+			return "read mouse\nPut the place of the last click into the mouse memory.\nOn the grid, X is the column and Y is the row, counting from 0. On the palette, X is the color's slot and Y is empty."
 	return ""
 
 ## What kind of operand (if any) this opcode carries.
 static func operand_kind_for(op: Op) -> OperandKind:
 	match op:
-		Op.COPYFROM, Op.COPYTO, Op.ADD, Op.SUB, Op.BUMP_UP, Op.BUMP_DOWN, Op.WRITE, Op.FACE_FROM, Op.KEY_PRESS, Op.MOVE:
+		Op.COPYFROM, Op.COPYTO, Op.ADD, Op.SUB, Op.BUMP_UP, Op.BUMP_DOWN, Op.WRITE, Op.FACE_FROM, Op.KEY_PRESS, Op.MOVE, Op.IF_ABOVE_ZERO:
 			return OperandKind.ADDRESS
-		Op.JUMP, Op.JUMP_IF_ZERO, Op.JUMP_IF_NEG, Op.JUMP_IF:
+		Op.JUMP, Op.JUMP_IF_ZERO, Op.JUMP_IF_NEG, Op.JUMP_IF, Op.LOOP:
 			return OperandKind.JUMP
 		Op.TICK:
 			# The clock closes its own loop: it pauses, then continues from its
@@ -244,12 +326,18 @@ static func operand_kind_for(op: Op) -> OperandKind:
 			return OperandKind.JUMP
 	return OperandKind.NONE
 
+## Whether this opcode opens a brace that END_IF closes. Every brace-aware
+## piece (Program, the list's silhouette, the VM) asks here, so a new brace
+## command only has to be added once.
+static func opens_brace(op: Op) -> bool:
+	return op == Op.IF or op == Op.IF_ABOVE_ZERO or op == Op.IF_CLICK
+
 ## What kind of extra parameter (if any) this opcode carries.
 static func param_kind_for(op: Op) -> ParamKind:
 	match op:
-		Op.TICK, Op.WRITE:
+		Op.TICK, Op.WRITE, Op.GRID:
 			return ParamKind.STEPPER
-		Op.JUMP_IF, Op.IF, Op.FACE:
+		Op.JUMP_IF, Op.IF, Op.FACE, Op.IF_CLICK, Op.ADD_COLOR:
 			return ParamKind.CHOICE
 	return ParamKind.NONE
 
@@ -266,6 +354,7 @@ static func choices_for(op: Op) -> Array[Dictionary]:
 				{"icon": "carrot.fill", "label": "on food"},
 				{"icon": "ellipsis", "label": "on tail"},
 				{"icon": "rectangle.split.3x3", "label": "on wall"},
+				{"icon": "bolt.fill", "label": "on power-up", CHOICE_TAG: CHOICE_TAG_POWER_UP},
 			]
 		Op.FACE:
 			return [
@@ -274,6 +363,13 @@ static func choices_for(op: Op) -> Array[Dictionary]:
 				{"icon": "arrow.right", "label": "right"},
 				{"icon": "arrow.down", "label": "down"},
 			]
+		Op.IF_CLICK:
+			return [
+				{"icon": "paintpalette.fill", "label": "palette"},
+				{"icon": "squareshape.split.3x3", "label": "grid"},
+			]
+		Op.ADD_COLOR:
+			return PixelColors.LIST
 	return []
 
 ## Inclusive [min, max, step] for a STEPPER parameter, in the op's own units
@@ -284,6 +380,8 @@ static func stepper_range_for(op: Op) -> Vector3i:
 			return Vector3i(TICK_STEPPER_MIN, TICK_STEPPER_MAX, TICK_STEPPER_STEP)
 		Op.WRITE:
 			return Vector3i(-9, 99, 1)
+		Op.GRID:
+			return Vector3i(PixelDrawing.MIN_SIZE, PixelDrawing.MAX_SIZE, GRID_STEPPER_STEP)
 	return Vector3i(0, 0, 1)
 
 ## Starting parameter for a freshly placed block.
@@ -297,12 +395,16 @@ static func default_param_for(op: Op) -> int:
 			return Condition.ON_FOOD
 		Op.FACE:
 			return Direction.RIGHT
+		Op.GRID:
+			return GRID_STEPPER_DEFAULT
 	return 0
 
 ## Human-readable form of a parameter, used for stepper chips and debug text.
 static func param_text_for(op: Op, param: int) -> String:
 	match param_kind_for(op):
 		ParamKind.STEPPER:
+			if op == Op.GRID:
+				return "%dx%d" % [param, param]
 			return "%.1fs" % (param / 10.0) if op == Op.TICK else str(param)
 		ParamKind.CHOICE:
 			var choices := choices_for(op)

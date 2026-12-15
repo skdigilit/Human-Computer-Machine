@@ -21,6 +21,11 @@ const DRAG_OP := "op"
 const DRAG_BLOCK := "block"
 const DRAG_JUMP_BLOCK := "jump_block"
 
+## Comparison shown after the slot chip of "if [slot] > 0", and the stand-in
+## for that chip on the palette block, so the two IF blocks never read alike.
+const ABOVE_ZERO_SUFFIX := "> 0"
+const ABOVE_ZERO_PALETTE_SUFFIX := "[ ] > 0"
+
 ## Distance (in a block's local pixels) the pointer may travel between press and
 ## release and still count as a "click" that starts a pickup. Keeps trackpad
 ## jitter during a physical click from being read as a drag attempt.
@@ -69,6 +74,10 @@ var _wait_calculation_label: Label = null
 var _wait_scale_slot: int = -1
 var _wait_scale_value: int = 1
 var _wait_scale_is_key: bool = false
+## Slot whose value ÷ 10 replaces the stepper's time; -1 uses the stepper.
+var _wait_time_slot: int = -1
+var _wait_time_value: int = 0
+var _wait_time_is_key: bool = false
 ## Visual flags combined by _apply_style: execution highlight and drop-candidate.
 var _active: bool = false
 var _candidate: bool = false
@@ -124,6 +133,8 @@ func _ready() -> void:
 	add_child(margin)
 
 	_label = _add_command_label(row, 17, Color.html("#FBF7EE"))
+	if is_palette and op == InstructionDef.Op.IF_ABOVE_ZERO:
+		row.add_child(_make_command_part(ABOVE_ZERO_PALETTE_SUFFIX, 17, Color.html("#FBF7EE")))
 
 	if not is_palette:
 		_build_operand(row)
@@ -204,6 +215,8 @@ func _build_operand(row: HBoxContainer) -> void:
 		_operand_button = _make_chip(_address_chip_text())
 		_operand_button.pressed.connect(_on_cycle_address)
 		row.add_child(_operand_button)
+		if op == InstructionDef.Op.IF_ABOVE_ZERO:
+			row.add_child(_make_command_part(ABOVE_ZERO_SUFFIX, 17, Color.html("#FBF7EE")))
 		if op == InstructionDef.Op.MOVE:
 			_runtime_value_label = _make_command_part("—", 18, Color.html("#FBF7EE"))
 			_runtime_value_label.tooltip_text = "Current value in this memory slot"
@@ -257,13 +270,20 @@ func _on_cycle_address() -> void:
 	instruction_changed.emit()
 
 func _address_chip_text() -> String:
-	return "[%d]" % instruction.address if op == InstructionDef.Op.MOVE else str(instruction.address)
+	return "[%d]" % instruction.address
 
 func set_memory_preview(value: int, is_key: bool) -> void:
 	if _runtime_value_label == null:
 		return
 	_runtime_value_label.text = SnakeKey.display(value) if is_key else ("—" if value == StepAction.NULL_VALUE else str(value))
-	_runtime_value_label.tooltip_text = "MOVE reads slot %d: %s" % [instruction.address, _runtime_value_label.text]
+	_runtime_value_label.tooltip_text = "MOVE reads slot [%d]: %s" % [instruction.address, _runtime_value_label.text]
+
+## Cache the time slot even before this block enters the tree (list rebuilds).
+func set_wait_time_preview(slot: int, value: int, is_key: bool) -> void:
+	_wait_time_slot = slot
+	_wait_time_value = value
+	_wait_time_is_key = is_key
+	_refresh_wait_calculation()
 
 ## Cache the speed even before this block enters the tree (list rebuilds).
 func set_wait_preview(slot: int, value: int, is_key: bool) -> void:
@@ -274,6 +294,11 @@ func set_wait_preview(slot: int, value: int, is_key: bool) -> void:
 
 func _refresh_wait_calculation() -> void:
 	if _wait_calculation_label == null:
+		return
+	if _param_chip:
+		_param_chip.visible = _wait_time_slot < 0
+	if _wait_time_slot >= 0:
+		_refresh_wait_time_calculation()
 		return
 	_wait_calculation_label.visible = _wait_scale_slot >= 0
 	if _wait_scale_slot < 0:
@@ -287,6 +312,15 @@ func _refresh_wait_calculation() -> void:
 	if seconds > 0.0 and seconds < 0.001:
 		duration = "<0.001"
 	_wait_calculation_label.text = "÷ %d = %ss" % [_wait_scale_value, duration]
+
+## The time comes from memory, so the block shows "[slot] ÷ 10 = time".
+func _refresh_wait_time_calculation() -> void:
+	_wait_calculation_label.visible = true
+	_wait_calculation_label.tooltip_text = "WAIT time = [%d] ÷ 10 seconds" % _wait_time_slot
+	if _wait_time_is_key or _wait_time_value == StepAction.NULL_VALUE or _wait_time_value < 0:
+		_wait_calculation_label.text = "[%d] ÷ 10 = ?" % _wait_time_slot
+		return
+	_wait_calculation_label.text = "[%d] ÷ 10 = %ss" % [_wait_time_slot, String.num(_wait_time_value / 10.0, 3)]
 
 ## Tell address chips how many tiles exist so cycling stays in range.
 func set_memory_size(count: int) -> void:
@@ -337,7 +371,7 @@ func set_candidate(candidate: bool) -> void:
 func _apply_style() -> void:
 	# Program IFs are painted as one silhouette by the list. Keep these
 	# controls for layout, operands and hit testing, without separate seams.
-	if not is_palette and op in [InstructionDef.Op.IF, InstructionDef.Op.END_IF]:
+	if not is_palette and (InstructionDef.opens_brace(op) or op == InstructionDef.Op.END_IF):
 		var empty := StyleBoxEmpty.new()
 		empty.set_content_margin_all(VisualTheme.scaled_int(3, 1, 18))
 		add_theme_stylebox_override("panel", empty)
