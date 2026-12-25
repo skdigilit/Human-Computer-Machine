@@ -7,6 +7,10 @@ extends Control
 
 const KEY_SIZE := Vector2(84.0, 52.0)
 const KEY_GAP := 6.0
+## Empty space above and below the arrows, so a thumb that misses one does not
+## hit the control buttons. It belongs to the pad: touching it does nothing.
+const TOUCH_MARGIN := 24.0
+const KEYS_SIZE := Vector2(KEY_SIZE.x * 3.0 + KEY_GAP * 2.0, KEY_SIZE.y * 2.0 + KEY_GAP)
 const ICON_EDGE := 26.0
 const KEY_COLOR := "#2A312D"
 const KEY_BORDER := "#59655B"
@@ -31,7 +35,7 @@ var _held: Dictionary[int, Key] = {}
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	custom_minimum_size = Vector2(KEY_SIZE.x * 3.0 + KEY_GAP * 2.0, KEY_SIZE.y * 2.0 + KEY_GAP)
+	custom_minimum_size = KEYS_SIZE
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_RESIZED:
@@ -65,7 +69,7 @@ func release_all() -> void:
 
 ## Where an arrow is drawn, in this control's own coordinates.
 func key_rect(key: Key) -> Rect2:
-	var origin := (size - custom_minimum_size) * 0.5
+	var origin := (size - KEYS_SIZE) * 0.5
 	return Rect2(origin + Vector2(KEY_CELLS[key]) * (KEY_SIZE + Vector2.ONE * KEY_GAP), KEY_SIZE)
 
 ## Only fingers that land on the pad steer; one sliding in from the board is a swipe.

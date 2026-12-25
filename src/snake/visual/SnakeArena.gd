@@ -257,12 +257,16 @@ func board_rect() -> Rect2:
 		var tiles := maxf(PHONE_SIDE_HUD_WIDTH, _hud.get_combined_minimum_size().x if _hud != null else 0.0)
 		var side := maxf(1.0, minf(size.y - PHONE_BOARD_MARGIN * 2.0, size.x - tiles - PHONE_BOARD_MARGIN * 2.0))
 		return Rect2(size.x - side - PHONE_BOARD_MARGIN, (size.y - side) * 0.5, side, side)
-	var margin := VisualTheme.scaled(BOARD_MARGIN, 8.0, 80.0)
+	var margin := PHONE_BOARD_MARGIN if PhoneLayout.active else VisualTheme.scaled(BOARD_MARGIN, 8.0, 80.0)
 	var top := _hud_height()
 	var bottom := margin
 	var available := Vector2(size.x - margin * 2.0, size.y - top - bottom)
 	var edge := maxf(1.0, minf(available.x, available.y))
 	return Rect2(Vector2((size.x - edge) * 0.5, top + (available.y - edge) * 0.5), Vector2(edge, edge))
+
+## Height at which the board fills a phone's width; more would only be empty.
+func phone_height_for(width: float) -> float:
+	return PHONE_HUD_HEIGHT + width - PHONE_BOARD_MARGIN
 
 ## Cell size in pixels for the current board.
 func cell_size() -> float:

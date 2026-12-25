@@ -60,6 +60,12 @@ func _layout_panels(viewport_size: Vector2) -> void:
 func _stage_pad() -> Control:
 	return _gamepad if _gamepad.visible else null
 
+func _stage_pad_height() -> float:
+	return SnakeGamepad.KEYS_SIZE.y + SnakeGamepad.TOUCH_MARGIN * 2.0 if _gamepad.visible else 0.0
+
+func _full_stage_height(width: float) -> float:
+	return (_room as SnakeArena).phone_height_for(width)
+
 ## The first puzzle has no KEY PRESS, so arrows would do nothing there.
 func _level_uses_keys() -> bool:
 	return _level != null and _level.palette.has(InstructionDef.Op.KEY_PRESS)

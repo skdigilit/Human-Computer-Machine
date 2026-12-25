@@ -209,7 +209,11 @@ func _mode(mode: String) -> void:
 func _check_gamepad(game: SnakeGame) -> void:
 	var pad := game._gamepad
 	_check(pad.global_position.y >= game._room.get_global_rect().end.y and pad.get_global_rect().end.y <= game._control_bar.global_position.y, "the gamepad is between the board and the controls")
-	_check((game._room as SnakeArena).board_rect().size.x >= 220.0, "the board stays big enough (%d)" % int((game._room as SnakeArena).board_rect().size.x))
+	_check((game._room as SnakeArena).board_rect().size.x >= 360.0, "the board fills the width (%d)" % int((game._room as SnakeArena).board_rect().size.x))
+	var play := game._control_bar._play_button.get_global_rect()
+	_check(root.get_visible_rect().encloses(play), "RUN is on the first screen")
+	_check(play.position.y - (pad.global_position + pad.key_rect(KEY_DOWN).end).y >= 30.0, "the arrows are well clear of RUN")
+	_check((pad.global_position + pad.key_rect(KEY_UP).position).y - (game._room.global_position + (game._room as SnakeArena).board_rect().end).y >= 30.0, "and of the board")
 	for key: Key in SnakeGamepad.KEY_CELLS:
 		await _tap(_pad_point(pad, key))
 		_check(_stored_direction(game) == SnakeKey.direction_for(key), "gamepad %s is recorded in [0]" % OS.get_keycode_string(key))
@@ -227,6 +231,9 @@ func _check_gamepad(game: SnakeGame) -> void:
 	await _touch_drag(_pad_point(pad, KEY_UP), _pad_point(pad, KEY_DOWN))
 	_check(_stored_direction(game) == InstructionDef.Direction.DOWN, "sliding onto another arrow presses it")
 	_check(game._page.offset == 0.0, "and the page stays still")
+	var before := _stored_direction(game)
+	await _tap(pad.get_global_rect().get_center() + Vector2(0, pad.size.y * 0.5 - 6.0))
+	_check(game._running and _stored_direction(game) == before, "a touch just below the arrows does nothing")
 
 func _pad_point(pad: SnakeGamepad, key: Key) -> Vector2:
 	return pad.global_position + pad.key_rect(key).get_center()

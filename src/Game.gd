@@ -115,6 +115,14 @@ func _stage_wants_finger(_point: Vector2) -> bool:
 func _stage_pad() -> Control:
 	return null
 
+## Height those touch controls would like, with the empty space around them.
+func _stage_pad_height() -> float:
+	return 0.0
+
+## The tallest a phone's stage of this width needs to be when it has a pad.
+func _full_stage_height(_width: float) -> float:
+	return INF
+
 ## Status line shown after a reset.
 func _idle_status() -> String:
 	return "Drag a move into the list. Press RUN to watch it!"
@@ -361,7 +369,8 @@ func _layout_phone_panels(viewport_size: Vector2) -> void:
 		_control_bar.get_combined_minimum_size().y,
 		_control_bar.open_problem_height(),
 		_palette.get_combined_minimum_size().x,
-		pad.get_combined_minimum_size().y if pad != null else 0.0
+		_stage_pad_height(),
+		_full_stage_height(viewport_size.x - PhonePanels.GAP * 2.0)
 	)
 	_page.set_extent(panels.content_height, viewport_size.y)
 	_place(_room, panels.stage)
