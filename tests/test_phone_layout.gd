@@ -167,6 +167,7 @@ func _mode(mode: String) -> void:
 		await _frames(10)
 		_check(SnakeKey.direction_for((game._vm as SnakeVM).memory[0]) == InstructionDef.Direction.DOWN, "swiping down on the board records a down arrow in [0]")
 		_check(game._page.offset == 0.0, "and does not scroll the page")
+		await _check_gamepad(game as SnakeGame)
 		game._reset_run()
 	else:
 		_check_program_width(game, mode)
@@ -185,11 +186,53 @@ func _mode(mode: String) -> void:
 	await _resize(SIDEWAYS)
 	_check_sideways(game, mode)
 	_show_code(game, false)
+	if game is SnakeGame:
+		var pad := (game as SnakeGame)._gamepad.get_global_rect()
+		_check(root.get_visible_rect().encloses(pad) and not pad.intersects(game._room.get_global_rect()) and not pad.intersects(game._control_bar.get_global_rect()), "sideways the gamepad is on screen, clear of the board and controls")
 	await _shot(mode + "_sideways")
+	if game is SnakeGame:
+		await _resize(DESKTOP)
+		_check(not (game as SnakeGame)._gamepad.visible, "a large window has no gamepad")
+		await _resize(SMALL)
+		_show_code(game, false)
+		_check(root.get_visible_rect().encloses(game._control_bar._play_button.get_global_rect()), "RUN is on screen with the gamepad on a small phone")
+		await _shot("snake_small")
+		game._select_level(0)
+		await _frames(2)
+		_check(not (game as SnakeGame)._gamepad.visible, "a puzzle without KEY PRESS has no gamepad")
 	if mode == "pixel":
 		_check((game as PixelGame)._canvas().board_rect().size.x >= 130.0, "the canvas is usable sideways")
 	await _resize(UPRIGHT)
 	game.free()
+
+## Runs while a KEY PRESS loop is going: every arrow must land in tile [0].
+func _check_gamepad(game: SnakeGame) -> void:
+	var pad := game._gamepad
+	_check(pad.global_position.y >= game._room.get_global_rect().end.y and pad.get_global_rect().end.y <= game._control_bar.global_position.y, "the gamepad is between the board and the controls")
+	_check((game._room as SnakeArena).board_rect().size.x >= 220.0, "the board stays big enough (%d)" % int((game._room as SnakeArena).board_rect().size.x))
+	for key: Key in SnakeGamepad.KEY_CELLS:
+		await _tap(_pad_point(pad, key))
+		_check(_stored_direction(game) == SnakeKey.direction_for(key), "gamepad %s is recorded in [0]" % OS.get_keycode_string(key))
+	# A second thumb lands before the first one lifts.
+	_send_touch(_pad_point(pad, KEY_LEFT), true)
+	await _frames(2)
+	_send_touch(_pad_point(pad, KEY_UP), true, 1)
+	await _frames(2)
+	_check(_stored_direction(game) == InstructionDef.Direction.UP, "a second finger steers while the first is still down")
+	await _shot("snake_gamepad")
+	_send_touch(_pad_point(pad, KEY_LEFT), false)
+	_send_touch(_pad_point(pad, KEY_UP), false, 1)
+	await _frames(2)
+	_check(pad._held.is_empty(), "lifting both fingers releases the buttons")
+	await _touch_drag(_pad_point(pad, KEY_UP), _pad_point(pad, KEY_DOWN))
+	_check(_stored_direction(game) == InstructionDef.Direction.DOWN, "sliding onto another arrow presses it")
+	_check(game._page.offset == 0.0, "and the page stays still")
+
+func _pad_point(pad: SnakeGamepad, key: Key) -> Vector2:
+	return pad.global_position + pad.key_rect(key).get_center()
+
+func _stored_direction(game: SnakeGame) -> int:
+	return SnakeKey.direction_for((game._vm as SnakeVM).memory[0])
 
 # --- Checks -------------------------------------------------------------------
 
@@ -333,8 +376,9 @@ func _tap(point: Vector2) -> void:
 	_send_touch(point, false)
 	await _frames(2)
 
-func _send_touch(point: Vector2, pressed: bool) -> void:
+func _send_touch(point: Vector2, pressed: bool, finger: int = 0) -> void:
 	var touch := InputEventScreenTouch.new()
+	touch.index = finger
 	touch.position = _to_window(point)
 	touch.pressed = pressed
 	Input.parse_input_event(touch)

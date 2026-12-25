@@ -14,6 +14,8 @@ const SNAKE_SAVE_PATH := "user://snake_pages.json"
 var _key_handlers_by_page: Array[Array] = []
 ## Swipes on the board stand in for arrow keys on a phone.
 var _swipe := SnakeSwipe.new()
+## Arrow buttons under the board on a phone.
+var _gamepad := SnakeGamepad.new()
 
 func _ready() -> void:
 	super()
@@ -22,22 +24,45 @@ func _ready() -> void:
 	if _room is SnakeArena:
 		(_room as SnakeArena).wait_progress.connect(_on_wait_progress)
 
-## A phone has no arrow keys, so swiping the board presses them.
+## A phone has no arrow keys, so the gamepad and swipes on the board press them.
 func _input(event: InputEvent) -> void:
 	var overlay_open := _settings_overlay != null and _settings_overlay.visible
 	if PhoneLayout.active and not overlay_open and not get_viewport().gui_is_dragging():
-		var arrow := _swipe.read(event, _room.get_global_rect())
-		if arrow != KEY_NONE:
-			var key := InputEventKey.new()
-			key.keycode = arrow
-			key.pressed = true
-			_handle_mode_key(key)
+		_press_arrow(_swipe.read(event, _room.get_global_rect()))
+		if _gamepad.visible:
+			_press_arrow(_gamepad.read(event))
+	else:
+		_gamepad.release_all()
 	super(event)
+
+## Act as if this arrow key was pressed on a keyboard.
+func _press_arrow(arrow: Key) -> void:
+	if arrow == KEY_NONE:
+		return
+	var key := InputEventKey.new()
+	key.keycode = arrow
+	key.pressed = true
+	_handle_mode_key(key)
 
 # --- Game hooks ----------------------------------------------------------------
 
 func _create_stage() -> StageView:
 	return SnakeArena.new()
+
+func _build_panels() -> void:
+	super()
+	add_child(_gamepad)
+
+func _layout_panels(viewport_size: Vector2) -> void:
+	_gamepad.visible = PhoneLayout.active and _level_uses_keys()
+	super(viewport_size)
+
+func _stage_pad() -> Control:
+	return _gamepad if _gamepad.visible else null
+
+## The first puzzle has no KEY PRESS, so arrows would do nothing there.
+func _level_uses_keys() -> bool:
+	return _level != null and _level.palette.has(InstructionDef.Op.KEY_PRESS)
 
 func _load_levels() -> Array[Level]:
 	return SnakeLevelLibrary.all_levels()
@@ -71,9 +96,15 @@ func _stage_wants_finger(point: Vector2) -> bool:
 	var arena := _room as SnakeArena
 	return _vm != null and not _halted and arena.board_rect().has_point(point - arena.global_position)
 
+## The gamepad follows the same rule as the board.
+func _finger_is_needed_at(point: Vector2) -> bool:
+	if _gamepad.visible and _gamepad.get_global_rect().has_point(point):
+		return _vm != null and not _halted
+	return super(point)
+
 func _idle_status() -> String:
 	if PhoneLayout.active:
-		return "KEY PRESS [0] records swipes. MOVE [0] reads the stored one."
+		return "KEY PRESS [0] records arrows. MOVE [0] reads the stored one."
 	return "KEY PRESS [0] records keys. WAIT, then MOVE [0] reads the stored key."
 
 ## Capture printable keys while a run is active. Armed KEY PRESS slots update

@@ -111,6 +111,10 @@ func _delay_after(_action: StepAction) -> float:
 func _stage_wants_finger(_point: Vector2) -> bool:
 	return false
 
+## Touch controls shown under the stage on a phone, or null for none.
+func _stage_pad() -> Control:
+	return null
+
 ## Status line shown after a reset.
 func _idle_status() -> String:
 	return "Drag a move into the list. Press RUN to watch it!"
@@ -351,15 +355,19 @@ func _layout_panels(viewport_size: Vector2) -> void:
 
 ## Phone arrangement: see PhonePanels for where everything goes.
 func _layout_phone_panels(viewport_size: Vector2) -> void:
+	var pad := _stage_pad()
 	var panels := PhonePanels.arrange(
 		viewport_size,
 		_control_bar.get_combined_minimum_size().y,
 		_control_bar.open_problem_height(),
-		_palette.get_combined_minimum_size().x
+		_palette.get_combined_minimum_size().x,
+		pad.get_combined_minimum_size().y if pad != null else 0.0
 	)
 	_page.set_extent(panels.content_height, viewport_size.y)
 	_place(_room, panels.stage)
 	_place(_control_bar, panels.controls)
+	if pad != null:
+		_place(pad, panels.pad)
 	_place(_palette, panels.palette)
 	_place(_program_list, panels.program)
 
