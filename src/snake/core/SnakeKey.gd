@@ -39,7 +39,8 @@ static func display(value: int) -> String:
 	if value == NONE:
 		return "—"
 	if value == 32:
-		return "␣"
+		# The theme font lacks this mark, and a web page has no system font to borrow.
+		return "SP" if OS.has_feature("web") else "␣"
 	if value >= 32 and value <= 0x10FFFF and value != 127:
 		return char(value)
 	return str(value)

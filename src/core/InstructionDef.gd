@@ -139,6 +139,9 @@ static func icon_for(op: Op) -> String:
 	match op:
 		Op.TICK: return "timer"
 		Op.JUMP_IF: return "arrow.turn.down.right"
+		# The theme font has no hook arrow. Desktops borrow one from a system
+		# font, but a web page cannot, so it draws the same shape as a picture.
+		Op.JUMP, Op.JUMP_IF_ZERO, Op.JUMP_IF_NEG: return "arrow.turn.right.down" if OS.has_feature("web") else ""
 		Op.FACE: return "location.north.fill"
 		Op.MOVE: return ""
 		Op.EAT: return "fork.knife"

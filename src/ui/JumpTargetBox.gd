@@ -25,7 +25,7 @@ func _get_drag_data(_pos: Vector2) -> Variant:
 	if list == null:
 		return null
 	list._begin_jump_drag(owner_block, self)
-	set_drag_preview(_make_preview())
+	set_drag_preview(PhoneLayout.lift_preview(_make_preview()))
 	return drag_payload()
 
 func _gui_input(event: InputEvent) -> void:

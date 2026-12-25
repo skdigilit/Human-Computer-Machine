@@ -1,0 +1,300 @@
+extends SceneTree
+
+## Phone layout check, driven by real touch events in all three modes: panel
+## order, finger-sized blocks, dragging, scrolling, swiping and turning the
+## phone. Saves live in a temporary folder. Pass `-- <folder>` for screenshots.
+
+const UPRIGHT := Vector2i(402, 722)
+const SMALL := Vector2i(360, 560)
+const SIDEWAYS := Vector2i(750, 340)
+const DESKTOP := Vector2i(1400, 1000)
+const STEPS := 8
+
+var _failures: int = 0
+var _root_dir: String
+
+func _init() -> void:
+	_run.call_deferred()
+
+func _check(passed: bool, what: String) -> void:
+	if not passed:
+		_failures += 1
+	print("ok    " if passed else "FAIL  ", what)
+
+func _run() -> void:
+	_root_dir = OS.get_temp_dir().path_join("hcm_phone_test_%d" % Time.get_ticks_usec())
+	DirAccess.make_dir_recursive_absolute(_root_dir)
+	PhoneLayout.pixel_ratio_override = 1.0
+	root.size = UPRIGHT
+	await _frames(3)
+	var menu: Control = load("res://hcm_main.tscn").instantiate()
+	root.add_child(menu)
+	await _frames(3)
+	_check(menu.get_node("Center/Options").size.x <= UPRIGHT.x, "the menu fits")
+	await _shot("menu")
+	menu.free()
+	await _office()
+	await _mode("snake")
+	await _mode("pixel")
+	print("ALL PASSED" if _failures == 0 else "FAILED: %d" % _failures)
+	quit(_failures)
+
+func _open(mode: String) -> Game:
+	var game: Game = load("res://%s_main.tscn" % mode).instantiate()
+	game._save_path = _root_dir.path_join(mode + "_pages.json")
+	game._settings_path = _root_dir.path_join(mode + "_settings.json")
+	if game is PixelGame:
+		(game as PixelGame)._drawings_folder = _root_dir.path_join("drawings")
+		(game as PixelGame)._drawings_state_path = _root_dir.path_join("state.json")
+	root.add_child(game)
+	await _frames(5)
+	return game
+
+func _office() -> void:
+	var game := await _open("game")
+	_check_upright(game, "office")
+	await _shot("office_empty")
+	var inbox := _palette_block(game, 0)
+	var outbox := _palette_block(game, 1)
+	var landing := game._program_list.get_global_rect().get_center()
+	await _touch_drag(_middle(inbox), landing)
+	_check(game._program.size() == 1, "a finger drags INBOX into the program")
+	await _touch_drag(_middle(outbox), landing + Vector2(0, 60), "office_dragging")
+	_check(game._program.size() == 2 and game._program.instructions[1].op == InstructionDef.Op.OUTBOX, "and OUTBOX below it")
+	await _touch_drag(_middle(game._program_list._blocks[1]), _middle(game._program_list._blocks[0]) - Vector2(0, 20))
+	_check(game._program.instructions[0].op == InstructionDef.Op.OUTBOX, "a finger reorders lines")
+	await _touch_drag(_middle(game._program_list._blocks[0]), game._room.get_global_rect().get_center())
+	_check(game._program.size() == 1, "dragging a line out deletes it")
+
+	# Every level: the palette and floor must fit, and blocks stay finger-sized.
+	for i in game._levels.size():
+		game._select_level(i)
+		await _frames(3)
+		_check_blocks(game, "level %d" % (i + 1))
+	var busiest := 0
+	for i in game._levels.size():
+		if game._levels[i].palette.size() > game._levels[busiest].palette.size():
+			busiest = i
+	game._select_level(busiest)
+	for op: InstructionDef.Op in game._level.palette:
+		game._program.instructions.append(Instruction.new(op))
+	for instruction in game._program.instructions:
+		if instruction.is_jump():
+			instruction.jump_target_id = game._program.instructions[0].id
+	game._program_list.rebuild()
+	await _frames(3)
+	await _shot("office_full")
+	_check_program_width(game, "office")
+	await _check_palette_swipe(game)
+	await _check_edge_scroll(game)
+
+	game._briefing.set_collapsed(false)
+	await _frames(3)
+	_check_upright(game, "with the problem open")
+	await _shot("office_problem")
+	game._briefing.set_collapsed(true)
+	game._open_settings()
+	await _frames(3)
+	_check(game._settings_overlay._panel.size.x <= root.get_visible_rect().size.x, "settings fit")
+	await _shot("office_settings")
+	game._settings_overlay._select_tab("help")
+	await _frames(3)
+	_check(game._settings_overlay._panel.size.x <= root.get_visible_rect().size.x, "settings help fits")
+	game._close_settings()
+	await _resize(SMALL)
+	_check_upright(game, "small phone")
+	await _shot("office_small")
+	await _resize(SIDEWAYS)
+	_check_sideways(game, "office")
+	await _shot("office_sideways")
+	await _resize(DESKTOP)
+	_check(not PhoneLayout.active and game._palette.position.y == game._room.position.y, "a large window goes back to columns")
+	await _shot("office_desktop")
+	await _resize(UPRIGHT)
+	_check_upright(game, "office again")
+	game.free()
+
+func _mode(mode: String) -> void:
+	var game := await _open(mode)
+	_check_upright(game, mode)
+	_check_blocks(game, mode)
+	await _shot(mode + "_start")
+	if mode == "snake":
+		var count := game._program.size()
+		await _touch_drag(_middle(_palette_block(game, 0)), game._program_list.get_global_rect().get_center())
+		_check(game._program.size() == count + 1, "a finger adds a snake block")
+		for i in game._levels.size():
+			game._select_level(i)
+			await _frames(2)
+			_check_blocks(game, "snake level %d" % (i + 1))
+		game._program.clear()
+		for op: InstructionDef.Op in game._level.palette:
+			game._program.instructions.append(Instruction.new(op))
+			if InstructionDef.opens_brace(op):
+				game._program.instructions.append(Instruction.new(InstructionDef.Op.END_IF))
+		game._on_program_changed()
+		game._program_list.rebuild()
+		await _frames(3)
+		_check_program_width(game, mode)
+		await _shot("snake_full")
+		# KEY PRESS then WAIT, looping: a swipe must land in tile [0].
+		game._program.instructions.clear()
+		for op: InstructionDef.Op in [InstructionDef.Op.KEY_PRESS, InstructionDef.Op.TICK, InstructionDef.Op.JUMP]:
+			game._program.instructions.append(Instruction.new(op))
+		game._program.instructions[0].address = 0
+		game._program.instructions[2].jump_target_id = game._program.instructions[0].id
+		game._on_program_changed()
+		game._program_list.rebuild()
+		await _tap(_middle(game._control_bar._play_button))
+		await _frames(20)
+		_check(game._running, "tapping RUN starts the snake program")
+		var board := game._room.get_global_rect().get_center()
+		await _touch_drag(board, board + Vector2(0, 40))
+		await _frames(10)
+		_check(SnakeKey.direction_for((game._vm as SnakeVM).memory[0]) == InstructionDef.Direction.DOWN, "swiping down on the board records a down arrow in [0]")
+		game._reset_run()
+	else:
+		_check_program_width(game, mode)
+		var canvas := (game as PixelGame)._canvas()
+		await _tap(_middle(game._control_bar._play_button))
+		await _frames(4)
+		_check(game._running, "tapping RUN starts")
+		await _tap(canvas.global_position + canvas._palette_tile_rect(1).get_center())
+		await _frames(3)
+		await _touch_drag(canvas.global_position + canvas._cell_rect(Vector2i(2, 2)).get_center(), canvas.global_position + canvas._cell_rect(Vector2i(12, 9)).get_center())
+		await _frames(3)
+		_check(canvas._state.drawing.color_at(Vector2i(12, 9)) != "", "a finger draws a line")
+		_check(canvas._tile_edge() >= 32.0, "colors are easy to tap (%d)" % int(canvas._tile_edge()))
+		await _shot("pixel_drawn")
+	await _resize(SIDEWAYS)
+	_check_sideways(game, mode)
+	await _shot(mode + "_sideways")
+	await _resize(UPRIGHT)
+	game.free()
+
+# --- Checks -------------------------------------------------------------------
+
+func _check_upright(game: Game, what: String) -> void:
+	var stage := game._room.get_global_rect()
+	var controls := game._control_bar.get_global_rect()
+	var palette := game._palette.get_global_rect()
+	var program := game._program_list.get_global_rect()
+	_check(stage.end.y <= controls.position.y and controls.end.y <= palette.position.y and controls.end.y <= program.position.y, what + ": stage, then controls, then code")
+	_check(palette.end.x <= program.position.x, what + ": instructions beside the program")
+	_check_inside(game, what)
+
+func _check_sideways(game: Game, what: String) -> void:
+	_check(game._room.get_global_rect().end.x <= game._palette.global_position.x, what + ": sideways puts code on the right")
+	_check_inside(game, what + " sideways")
+
+func _check_inside(game: Game, what: String) -> void:
+	var screen := root.get_visible_rect().grow(0.5)
+	for panel: Control in [game._room, game._control_bar, game._palette, game._program_list, game._briefing, game._control_bar._settings_button]:
+		if not screen.encloses(panel.get_global_rect()):
+			_check(false, "%s: %s is on screen %s" % [what, panel.get_class(), panel.get_global_rect()])
+	_check(game._program_list.size.y >= 90.0, "%s: room for the program (%d)" % [what, int(game._program_list.size.y)])
+
+func _check_blocks(game: Game, what: String) -> void:
+	var smallest := INF
+	for i in game._level.palette.size():
+		var block := _palette_block(game, i)
+		smallest = minf(smallest, block.size.y)
+		if block.get_global_rect().end.x > game._palette.get_global_rect().end.x + 0.5:
+			_check(false, "%s: block %d fits the palette" % [what, i])
+	for block in game._program_list._blocks:
+		if block.op != InstructionDef.Op.END_IF:
+			smallest = minf(smallest, block.size.y)
+	_check(smallest >= 44.0, "%s: blocks are finger-sized (%d)" % [what, int(smallest)])
+
+func _check_program_width(game: Game, what: String) -> void:
+	for block in game._program_list._blocks:
+		if block.op == InstructionDef.Op.TICK and game is SnakeGame:
+			continue # Long calculation; the program scrolls sideways for it.
+		var overflow := block.get_global_rect().end.x - game._program_list.get_global_rect().end.x
+		if overflow > 0.0:
+			_check(false, "%s: '%s' block is cut off by %d" % [what, InstructionDef.word_for(block.op), int(overflow)])
+
+func _check_palette_swipe(game: Game) -> void:
+	var block := _palette_block(game, 2)
+	var scroll := game._palette.get_child(game._palette.get_child_count() - 1) as ScrollContainer
+	if scroll.get_v_scroll_bar().max_value <= scroll.size.y:
+		print("      (palette needs no scrolling)")
+		return
+	var count := game._program.size()
+	await _touch_drag(_middle(block), _middle(block) - Vector2(0, 90))
+	_check(scroll.scroll_vertical > 30, "swiping up scrolls the instructions")
+	_check(game._program.size() == count, "and adds nothing")
+	scroll.scroll_vertical = 0
+	await _frames(2)
+
+func _check_edge_scroll(game: Game) -> void:
+	var list := game._program_list
+	list._scroll.scroll_vertical = 0
+	await _frames(2)
+	var from := _middle(_palette_block(game, 0))
+	var bottom := Vector2(list.get_global_rect().get_center().x, list.get_global_rect().end.y - 20.0)
+	_send_touch(from, true)
+	await _slide(from, bottom)
+	await create_timer(0.5).timeout
+	_check(list._scroll.scroll_vertical > 40, "holding a block at the bottom scrolls the program")
+	var count := game._program.size()
+	_send_touch(bottom, false)
+	await _frames(3)
+	_check(game._program.size() == count + 1, "and it can still be dropped")
+
+# --- Fingers ------------------------------------------------------------------
+
+func _palette_block(game: Game, index: int) -> InstructionBlock:
+	var blocks := game._palette.find_children("*", "PanelContainer", true, false).filter(func(node: Node) -> bool:
+		return node is InstructionBlock and (node as Control).is_visible_in_tree())
+	return blocks[index]
+
+func _middle(control: Control) -> Vector2:
+	return control.get_global_rect().get_center()
+
+func _touch_drag(from: Vector2, to: Vector2, shot: String = "") -> void:
+	_send_touch(from, true)
+	await _slide(from, to)
+	if not shot.is_empty():
+		await _shot(shot)
+	_send_touch(to, false)
+	await _frames(3)
+
+func _slide(from: Vector2, to: Vector2) -> void:
+	await _frames(1)
+	for i in range(1, STEPS + 1):
+		var drag := InputEventScreenDrag.new()
+		drag.position = _to_window(from.lerp(to, float(i) / STEPS))
+		drag.relative = _to_window((to - from) / STEPS)
+		Input.parse_input_event(drag)
+		await _frames(1)
+
+func _tap(point: Vector2) -> void:
+	_send_touch(point, true)
+	await _frames(1)
+	_send_touch(point, false)
+	await _frames(2)
+
+func _send_touch(point: Vector2, pressed: bool) -> void:
+	var touch := InputEventScreenTouch.new()
+	touch.position = _to_window(point)
+	touch.pressed = pressed
+	Input.parse_input_event(touch)
+
+func _to_window(point: Vector2) -> Vector2:
+	return root.get_final_transform() * point
+
+func _resize(to: Vector2i) -> void:
+	root.size = to
+	await _frames(5)
+
+func _frames(count: int) -> void:
+	for i in count:
+		await process_frame
+
+func _shot(label: String) -> void:
+	var args := OS.get_cmdline_user_args()
+	if args.is_empty() or DisplayServer.get_name() == "headless":
+		return
+	await RenderingServer.frame_post_draw
+	root.get_texture().get_image().save_png(args[0].path_join(label + ".png"))

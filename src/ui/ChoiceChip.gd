@@ -10,6 +10,8 @@ signal choice_changed()
 
 const ICON_TINT := "#3A3526"
 const MENU_ICON_TINT := "#F7F2DE"
+## Space between menu rows on a phone, so each row is easy to tap.
+const PHONE_MENU_SPACING := 18
 
 ## Choice tags (InstructionDef.CHOICE_TAG) the current level offers. A tagged
 ## choice stays out of the menu unless its tag is listed here, so a board with
@@ -41,8 +43,8 @@ func _init(p_instruction: Instruction) -> void:
 
 ## Size the chip like the other operand chips, scaled with the instruction font.
 func apply_ui_scale() -> void:
-	var edge := VisualTheme.scaled(30.0 * InstructionBlock.font_scale, 18.0, 140.0)
-	custom_minimum_size = Vector2(edge * 1.3, edge)
+	var edge := VisualTheme.scaled(30.0 * InstructionBlock.text_scale(), 18.0, 140.0)
+	custom_minimum_size = PhoneLayout.chip_size(Vector2(edge * 1.3, edge))
 	add_theme_constant_override("icon_max_width", int(edge * 0.75))
 	_rebuild_menu()
 
@@ -67,6 +69,8 @@ func _rebuild_menu() -> void:
 	var font_size := VisualTheme.scaled_int(18.0 * InstructionBlock.font_scale, 10, 72)
 	_menu.add_theme_font_size_override("font_size", font_size)
 	_menu.add_theme_constant_override("icon_max_width", int(font_size * 1.4))
+	if PhoneLayout.active:
+		_menu.add_theme_constant_override("v_separation", PHONE_MENU_SPACING)
 	for i in _choices.size():
 		var choice := _choices[i]
 		if not _is_offered(choice):

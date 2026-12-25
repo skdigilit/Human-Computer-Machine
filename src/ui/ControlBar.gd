@@ -21,6 +21,16 @@ const FAST_DELAY := 0.06
 const SLOW_DELAY := 0.9
 const INITIAL_SPEED_FRACTION := 0.6
 const FULL_ZOOM := 1.0
+## Phone sizes: one row of finger-sized buttons, then the puzzle, then status.
+const PHONE_MARGIN := 7
+const PHONE_SPACING := 5
+const PHONE_BUTTON_SIZE := Vector2(57.0, 44.0)
+const PHONE_BUTTON_FONT_SIZE := 13
+const PHONE_LABEL_FONT_SIZE := 11
+const PHONE_SLIDER_SIZE := Vector2(34.0, 44.0)
+const PHONE_STATUS_FONT_SIZE := 13
+const PHONE_STATUS_HIGHLIGHT_FONT_SIZE := 20
+const PHONE_STATUS_HEIGHT := 36.0
 const SFSymbolsScript := preload("res://src/ui/SFSymbols.gd")
 const STATUS_TONE_DEFAULT := 0
 const STATUS_TONE_SUCCESS := 1
@@ -38,6 +48,8 @@ var _status_tone: int = STATUS_TONE_DEFAULT
 var _running: bool = false
 var _margin: MarginContainer
 var _row: HBoxContainer
+## Stacks the button row above the puzzle column on a phone; null otherwise.
+var _phone_stack: VBoxContainer = null
 var _speed_group: HBoxContainer
 var _speed_label: Label
 var _slider: HSlider
@@ -115,11 +127,52 @@ func _ready() -> void:
 	_settings_button.tooltip_text = "Settings"
 	_settings_button.pressed.connect(func() -> void: settings_requested.emit())
 	_row.add_child(_settings_button)
+	apply_ui_scale()
+
+## Move the puzzle column under the buttons on a phone, or back between the
+## slider and the settings button on a large screen.
+func _arrange_rows() -> void:
+	if _puzzle_column == null or PhoneLayout.active == (_phone_stack != null):
+		return
+	if PhoneLayout.active:
+		_phone_stack = VBoxContainer.new()
+		_phone_stack.add_theme_constant_override("separation", PHONE_SPACING)
+		_margin.remove_child(_row)
+		_margin.add_child(_phone_stack)
+		_phone_stack.add_child(_row)
+		_row.remove_child(_puzzle_column)
+		_phone_stack.add_child(_puzzle_column)
+		_puzzle_column.move_child(_status, -1)
+	else:
+		_phone_stack.remove_child(_puzzle_column)
+		_phone_stack.remove_child(_row)
+		_margin.remove_child(_phone_stack)
+		_phone_stack.queue_free()
+		_phone_stack = null
+		_margin.add_child(_row)
+		_row.add_child(_puzzle_column)
+		_row.move_child(_puzzle_column, _settings_button.get_index())
+		_puzzle_column.move_child(_status, 0)
+
+## Phone sizes, applied over the large-screen ones.
+func _apply_phone_sizes() -> void:
+	for side in ["left", "right", "top", "bottom"]:
+		_margin.add_theme_constant_override("margin_" + side, PHONE_MARGIN)
+	_row.add_theme_constant_override("separation", PHONE_SPACING)
+	_puzzle_column.add_theme_constant_override("separation", PHONE_SPACING)
+	_speed_group.custom_minimum_size = Vector2.ZERO
+	_speed_group.add_theme_constant_override("separation", PHONE_SPACING)
+	VisualTheme.apply_font_size(_speed_label, PHONE_LABEL_FONT_SIZE)
+	_speed_label.custom_minimum_size = Vector2.ZERO
+	_slider.custom_minimum_size = PHONE_SLIDER_SIZE
+	_status.custom_minimum_size = Vector2(1.0, PHONE_STATUS_HEIGHT)
 
 ## Keep the status above the puzzle navigation, between transport and settings.
 func set_briefing(briefing: BriefingNote) -> void:
 	_briefing = briefing
 	_puzzle_column.add_child(briefing)
+	if PhoneLayout.active:
+		_puzzle_column.move_child(_status, -1)
 	briefing.collapsed_changed.connect(func(_collapsed: bool) -> void: _size_briefing())
 	_size_briefing()
 
@@ -145,6 +198,7 @@ func _make_button(text: String, color_hex: String) -> Button:
 
 func apply_ui_scale() -> void:
 	_apply_panel_style()
+	_arrange_rows()
 	_size_briefing()
 	if _margin:
 		for side in ["left", "right", "top", "bottom"]:
@@ -166,6 +220,14 @@ func apply_ui_scale() -> void:
 		_status.custom_minimum_size = Vector2(1, VisualTheme.scaled(44.0, 28.0, 96.0))
 	if _settings_button:
 		_apply_icon_button_size(_settings_button)
+	if _puzzle_column:
+		_puzzle_column.add_theme_constant_override("separation", VisualTheme.scaled_int(8, 3, 40))
+		# On a phone the slider takes whatever width the buttons leave.
+		var speed_flags := Control.SIZE_EXPAND_FILL if PhoneLayout.active else Control.SIZE_FILL
+		_speed_group.size_flags_horizontal = speed_flags
+		_slider.size_flags_horizontal = speed_flags
+		if PhoneLayout.active:
+			_apply_phone_sizes()
 
 func _apply_panel_style() -> void:
 	var style := StyleBoxFlat.new()
@@ -176,6 +238,10 @@ func _apply_panel_style() -> void:
 	add_theme_stylebox_override("panel", style)
 
 func _apply_transport_button_size(button: Button) -> void:
+	if PhoneLayout.active:
+		VisualTheme.apply_font_size(button, PHONE_BUTTON_FONT_SIZE)
+		button.custom_minimum_size = PHONE_BUTTON_SIZE
+		return
 	VisualTheme.apply_font_size(button, 20, 10, 34)
 	var font_size := float(button.get_theme_font_size("font_size"))
 	var width := maxf(
@@ -280,3 +346,5 @@ func _apply_status_style(tone: int) -> void:
 			_status.add_theme_color_override("font_color", Color.html(STATUS_DEFAULT_COLOR))
 			_status.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0))
 			_status.add_theme_constant_override("outline_size", 0)
+	if PhoneLayout.active:
+		VisualTheme.apply_font_size(_status, PHONE_STATUS_FONT_SIZE if tone == STATUS_TONE_DEFAULT else PHONE_STATUS_HIGHLIGHT_FONT_SIZE)

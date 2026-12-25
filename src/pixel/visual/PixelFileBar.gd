@@ -11,6 +11,7 @@ signal folder_requested()
 signal download_requested()
 
 const BAR_HEIGHT := 48.0
+const PHONE_BAR_HEIGHT := 40.0
 const ICON_WIDTH := 24
 const BUTTON_FILL := "#2A312D"
 const BUTTON_BORDER := "#59655B"
@@ -36,7 +37,7 @@ func _init() -> void:
 	apply_ui_scale()
 
 static func bar_height() -> float:
-	return VisualTheme.scaled(BAR_HEIGHT, 28.0, 120.0)
+	return PHONE_BAR_HEIGHT if PhoneLayout.active else VisualTheme.scaled(BAR_HEIGHT, 28.0, 120.0)
 
 func set_file_name(file_name: String) -> void:
 	_name_label.text = file_name

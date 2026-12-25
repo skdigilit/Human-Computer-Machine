@@ -15,6 +15,14 @@ signal page_requested(index: int)
 signal add_page_requested()
 
 const LINE_NUMBER_WIDTH := 34.0
+const PHONE_LINE_NUMBER_WIDTH := 20.0
+const PHONE_LINE_NUMBER_FONT_SIZE := 13
+const PHONE_ROW_SPACING := 4
+const PHONE_CORNER_CLEARANCE := 6.0
+const PANEL_COLOR := "#E7DFC5"
+## Dragging this close to the top or bottom of the list scrolls it on a phone.
+const PHONE_SCROLL_EDGE := 44.0
+const PHONE_SCROLL_SPEED := 420.0
 const HEADER_HEIGHT := 50.0
 const MAX_PAGES := 3
 const TARGET_BOX_SIZE := Vector2(86, 34)
@@ -50,6 +58,8 @@ var _progress_id: int = -1
 var _progress_fraction: float = 0.0
 var _jump_underlay: Control
 var _page_header: HBoxContainer
+## Hides jump lines that scroll up behind the page buttons on a phone.
+var _header_cover: ColorRect
 var _target_boxes: Dictionary = {} ## Jump instruction id -> dummy target box.
 var _page_buttons: Array[Button] = []
 var _add_page_button: Button
@@ -88,7 +98,6 @@ func _ready() -> void:
 	_scroll = ScrollContainer.new()
 	_scroll.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_apply_scroll_offsets()
-	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_scroll.mouse_filter = Control.MOUSE_FILTER_PASS
 	add_child(_scroll)
 
@@ -103,6 +112,11 @@ func _ready() -> void:
 	set_process(true)
 
 func _build_page_header() -> void:
+	_header_cover = ColorRect.new()
+	_header_cover.color = Color.html(PANEL_COLOR)
+	_header_cover.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_header_cover.set_anchors_preset(Control.PRESET_TOP_WIDE)
+	add_child(_header_cover)
 	_page_header = HBoxContainer.new()
 	_page_header.position = Vector2(10, 8)
 	_page_header.size = Vector2(size.x - 20, 34)
@@ -205,7 +219,7 @@ func apply_ui_scale() -> void:
 
 func _make_panel_style() -> StyleBoxFlat:
 	var bg := StyleBoxFlat.new()
-	bg.bg_color = Color.html("#E7DFC5")
+	bg.bg_color = Color.html(PANEL_COLOR)
 	bg.border_color = Color.html(VisualTheme.INK)
 	bg.set_border_width_all(VisualTheme.scaled_int(4, 1, 24))
 	bg.set_corner_radius_all(VisualTheme.scaled_int(VisualTheme.UI_PANEL_RADIUS, 6, 72))
@@ -219,23 +233,32 @@ func _apply_scroll_offsets() -> void:
 	_scroll.offset_left = inset
 	_scroll.offset_top = _header_height()
 	_scroll.offset_bottom = -inset
+	# The longest snake lines are wider than a phone's program column.
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER if PhoneLayout.active else ScrollContainer.SCROLL_MODE_DISABLED
 
 func _apply_header_offsets() -> void:
 	if _page_header == null:
 		return
+	var frame := VisualTheme.scaled(4.0, 1.0, 24.0)
+	_header_cover.visible = PhoneLayout.active
+	_header_cover.offset_left = frame + PHONE_ROW_SPACING
+	_header_cover.offset_right = -frame - PHONE_ROW_SPACING
+	# Start below the curve of the panel's rounded corners.
+	_header_cover.offset_top = frame + PHONE_CORNER_CLEARANCE
+	_header_cover.offset_bottom = _header_height()
 	_page_header.offset_left = VisualTheme.scaled(10.0, 4.0, 44.0)
 	_page_header.offset_right = -VisualTheme.scaled(10.0, 4.0, 44.0)
 	_page_header.offset_top = VisualTheme.scaled(8.0, 3.0, 36.0)
 	_page_header.offset_bottom = _header_height() - VisualTheme.scaled(8.0, 3.0, 36.0)
 
 func _line_number_width() -> float:
-	return VisualTheme.scaled(LINE_NUMBER_WIDTH, 15.0, 288.0)
+	return VisualTheme.scaled(PHONE_LINE_NUMBER_WIDTH if PhoneLayout.active else LINE_NUMBER_WIDTH, 15.0, 288.0)
 
 func _header_height() -> float:
 	return VisualTheme.scaled(HEADER_HEIGHT, 22.0, 376.0)
 
 func _target_box_size() -> Vector2:
-	return VisualTheme.scaled_size(TARGET_BOX_SIZE, Vector2(40, 16), Vector2(680, 280))
+	return VisualTheme.scaled_size(PhoneLayout.chip_size(TARGET_BOX_SIZE), Vector2(40, 16), Vector2(680, 280))
 
 func _connector_lane_gap() -> float:
 	return VisualTheme.scaled(CONNECTOR_LANE_GAP, 3.0, 36.0)
@@ -328,7 +351,7 @@ func _make_target_box(owner_block: InstructionBlock) -> JumpTargetBox:
 ## instruction they point at, matching the original game's jump labels.
 func _make_target_row(box: JumpTargetBox) -> Control:
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", VisualTheme.scaled_int(8, 3, 36))
+	row.add_theme_constant_override("separation", PHONE_ROW_SPACING if PhoneLayout.active else VisualTheme.scaled_int(8, 3, 36))
 	row.mouse_filter = Control.MOUSE_FILTER_PASS
 	row.set_meta("jump_target_marker", true)
 
@@ -342,14 +365,14 @@ func _make_target_row(box: JumpTargetBox) -> Control:
 ## Build a single "NN  [block]" row.
 func _make_row(index: int, inst: Instruction, depth: int = 0) -> Control:
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", VisualTheme.scaled_int(8, 3, 36))
+	row.add_theme_constant_override("separation", PHONE_ROW_SPACING if PhoneLayout.active else VisualTheme.scaled_int(8, 3, 36))
 	row.mouse_filter = Control.MOUSE_FILTER_PASS
 
 	var number := Label.new()
 	number.text = "" if inst.op == InstructionDef.Op.END_IF else "%02d" % (index + 1)
 	number.custom_minimum_size = Vector2(_line_number_width(), 0)
 	number.add_theme_color_override("font_color", Color.html("#6B5E40"))
-	VisualTheme.apply_font_size(number, 18, 6, 160)
+	VisualTheme.apply_font_size(number, PHONE_LINE_NUMBER_FONT_SIZE if PhoneLayout.active else 18, 6, 160)
 	number.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	row.add_child(number)
 	if depth > 0:
@@ -568,6 +591,9 @@ func _drop_data(at_position: Vector2, data: Variant) -> void:
 ## live mouse position is unreliable mid-drag, so we resolve everything from the
 ## event's own position.)
 func can_accept_at(global_point: Vector2, data: Variant) -> bool:
+	if PhoneLayout.active:
+		# Godot measures drops from the system pointer, which a touch may not move.
+		global_point = PhoneLayout.finger
 	if not (data is Dictionary and data.has(InstructionBlock.DRAG_KIND)):
 		return false
 	match data[InstructionBlock.DRAG_KIND]:
@@ -582,6 +608,8 @@ func can_accept_at(global_point: Vector2, data: Variant) -> bool:
 	return false
 
 func drop_at(global_point: Vector2, data: Variant) -> void:
+	if PhoneLayout.active:
+		global_point = PhoneLayout.finger
 	match data[InstructionBlock.DRAG_KIND]:
 		InstructionBlock.DRAG_PALETTE:
 			var index := _insert_index(global_point.y)
@@ -689,11 +717,13 @@ func _block_at(global_point: Vector2) -> InstructionBlock:
 	return null
 
 func _is_mouse_over_list() -> bool:
-	return get_global_rect().has_point(get_global_mouse_position())
+	return get_global_rect().has_point(PhoneLayout.pointer_position(self))
 
 # --- Jump arrows --------------------------------------------------------------
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	if PhoneLayout.active and get_viewport().gui_is_dragging():
+		_scroll_near_edge(delta)
 	# Block positions shift with layout/scroll; keep connectors in sync cheaply.
 	# Also retract drag visuals when the cursor leaves the list mid-drag.
 	if get_viewport().gui_is_dragging() and not _is_mouse_over_list():
@@ -704,12 +734,36 @@ func _process(_delta: float) -> void:
 	if _jump_drag_source:
 		queue_redraw()
 
+## A phone shows few lines at once, so holding a dragged block near the top or
+## bottom scrolls the list to reach the others.
+func _scroll_near_edge(delta: float) -> void:
+	var pointer := PhoneLayout.pointer_position(self)
+	var area := _scroll.get_global_rect()
+	if not area.has_point(pointer):
+		return
+	var direction := 0.0
+	if pointer.y < area.position.y + PHONE_SCROLL_EDGE:
+		direction = -1.0
+	elif pointer.y > area.end.y - PHONE_SCROLL_EDGE:
+		direction = 1.0
+	if direction == 0.0:
+		return
+	var before := _scroll.scroll_vertical
+	_scroll.scroll_vertical += roundi(direction * maxf(1.0, PHONE_SCROLL_SPEED * delta))
+	var moved := float(_scroll.scroll_vertical - before)
+	if moved == 0.0:
+		return
+	# The landing slot is found from centres cached when the drag began.
+	for i in _row_centers.size():
+		_row_centers[i] -= moved
+	can_accept_at(pointer, get_viewport().gui_get_drag_data())
+
 func _draw() -> void:
 	# While dragging a jump's arrow, rubber-band a line from it to the cursor.
 	if _jump_drag_source and is_instance_valid(_jump_drag_source):
 		var r := _local_control_rect(_jump_drag_origin) if is_instance_valid(_jump_drag_origin) else _local_rect(_jump_drag_source)
 		var start := r.get_center()
-		var end := get_local_mouse_position()
+		var end := PhoneLayout.pointer_position(self) - global_position
 		draw_line(start, end, Color.html("#3FA0FF"), 3.0, true)
 		_draw_arrowhead(end, (end - start).normalized(), Color.html("#3FA0FF"))
 

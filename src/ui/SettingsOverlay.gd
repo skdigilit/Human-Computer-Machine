@@ -39,6 +39,10 @@ const INSTRUCTION_FONT_MAX := 2.0
 const INSTRUCTION_FONT_STEP := 0.1
 ## Snake board presets (cells per side).
 const SNAKE_GRID_PRESETS := [15, 25, 35, 40, 50]
+const PHONE_EDGE := 8.0
+const PHONE_SLIDER_WIDTH := 84.0
+const PHONE_SHORTCUT_WIDTH := 108.0
+const PHONE_BUTTON_FONT_SIZE := 15
 const HCMSettingsScript := preload("res://src/ui/HCMSettings.gd")
 
 var _settings: Dictionary = {}
@@ -135,14 +139,19 @@ func _build() -> void:
 	close_button.pressed.connect(func() -> void: close_requested.emit())
 	header.add_child(close_button)
 
-	var body := HBoxContainer.new()
+	# A phone is too narrow for side tabs, so they go in rows above the content.
+	var body: BoxContainer = VBoxContainer.new() if PhoneLayout.active else HBoxContainer.new()
 	body.add_theme_constant_override("separation", VisualTheme.scaled_int(14, 6, 36))
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	root.add_child(body)
 
-	var tabs := VBoxContainer.new()
-	tabs.custom_minimum_size = Vector2(VisualTheme.scaled(260.0, 170.0, 380.0), 0)
-	tabs.add_theme_constant_override("separation", VisualTheme.scaled_int(VisualTheme.UI_PANEL_RADIUS, 6, 72))
+	var tabs: Container
+	if PhoneLayout.active:
+		tabs = HFlowContainer.new()
+	else:
+		tabs = VBoxContainer.new()
+		tabs.custom_minimum_size = Vector2(VisualTheme.scaled(260.0, 170.0, 380.0), 0)
+		tabs.add_theme_constant_override("separation", VisualTheme.scaled_int(VisualTheme.UI_PANEL_RADIUS, 6, 72))
 	body.add_child(tabs)
 
 	_add_tab_button(tabs, TAB_ACCESSIBILITY, "Accessibility")
@@ -166,7 +175,7 @@ func _build() -> void:
 	_refresh_tabs()
 	_refresh_content()
 
-func _add_tab_button(parent: VBoxContainer, key: String, text: String) -> void:
+func _add_tab_button(parent: Container, key: String, text: String) -> void:
 	var button := _make_button(text)
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	button.pressed.connect(_select_tab.bind(key))
@@ -313,6 +322,9 @@ func _add_shortcut_row(input_text: String, action_text: String) -> void:
 	var input_label := Label.new()
 	input_label.text = input_text
 	input_label.custom_minimum_size.x = VisualTheme.scaled(190.0, 120.0, 300.0)
+	if PhoneLayout.active:
+		input_label.custom_minimum_size.x = PHONE_SHORTCUT_WIDTH
+		input_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	input_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	input_label.add_theme_color_override("font_color", Color.html(VisualTheme.SUN))
 	VisualTheme.apply_font_size(input_label, 17, 9, 44)
@@ -371,6 +383,7 @@ func _add_toggle(key: String, text: String) -> void:
 	VisualTheme.apply_font_size(label, 18, 10, 48)
 	line.add_child(label)
 
+	_wrap_on_phone(label)
 	var toggle := CheckButton.new()
 	toggle.button_pressed = bool(_settings.get(key, false))
 	toggle.toggled.connect(_on_toggle_changed.bind(key))
@@ -407,6 +420,7 @@ func _add_slider(key: String, text: String, min_value: float, max_value: float, 
 	VisualTheme.apply_font_size(label, 18, 10, 48)
 	line.add_child(label)
 
+	_wrap_on_phone(label)
 	var value_label := Label.new()
 	value_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	value_label.add_theme_color_override("font_color", Color.html(VisualTheme.PAPER))
@@ -417,7 +431,7 @@ func _add_slider(key: String, text: String, min_value: float, max_value: float, 
 	slider.max_value = max_value
 	slider.step = step
 	slider.value = float(_settings.get(key, min_value))
-	slider.custom_minimum_size = Vector2(VisualTheme.scaled(240.0, 150.0, 420.0), 0)
+	slider.custom_minimum_size = Vector2(PHONE_SLIDER_WIDTH if PhoneLayout.active else VisualTheme.scaled(240.0, 150.0, 420.0), 0)
 	slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	slider.value_changed.connect(_on_slider_changed.bind(key, value_label, value_text))
 	line.add_child(slider)
@@ -425,6 +439,12 @@ func _add_slider(key: String, text: String, min_value: float, max_value: float, 
 	value_label.text = value_text.call(slider.value)
 	line.add_child(value_label)
 	_sliders[key] = slider
+
+## Let a long setting name use two lines instead of pushing its control away.
+func _wrap_on_phone(label: Label) -> void:
+	if PhoneLayout.active:
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		VisualTheme.apply_font_size(label, PHONE_BUTTON_FONT_SIZE)
 
 func _on_toggle_changed(enabled: bool, key: String) -> void:
 	_settings[key] = enabled
@@ -451,12 +471,14 @@ func _sync_toggles() -> void:
 func _make_button(text: String) -> Button:
 	var button := Button.new()
 	button.text = text
-	VisualTheme.apply_button_size(button, Vector2(60, 48), 20, 36.0)
+	VisualTheme.apply_button_size(button, Vector2(60, 48), PHONE_BUTTON_FONT_SIZE if PhoneLayout.active else 20, 36.0)
 	_apply_button_style(button, false)
 	return button
 
 func _panel_size() -> Vector2:
 	var viewport_size := get_viewport_rect().size
+	if PhoneLayout.active:
+		return viewport_size - Vector2.ONE * PHONE_EDGE * 2.0
 	return Vector2(
 		clampf(viewport_size.x * 0.74, VisualTheme.scaled(860.0, 560.0, 1200.0), VisualTheme.scaled(1480.0, 920.0, 1800.0)),
 		clampf(viewport_size.y * 0.76, VisualTheme.scaled(660.0, 440.0, 920.0), VisualTheme.scaled(1060.0, 700.0, 1280.0))

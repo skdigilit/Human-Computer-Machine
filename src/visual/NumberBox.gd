@@ -7,6 +7,9 @@ const BASE_FONT_SIZE := 32
 const MIN_FONT_SIZE := 8
 const MAX_FONT_SIZE := 184
 const TEXT_HORIZONTAL_PADDING := 10.0
+## Phone memory tiles are far smaller than a floor cell, so scale to the tile.
+const PHONE_PADDING_SHARE := 0.12
+const PHONE_FONT_SHARE := 0.6
 
 var value: int = 0
 var _display_override: String = ""
@@ -77,7 +80,13 @@ func _refresh() -> void:
 func _fit_label_font_size() -> void:
 	var font_size := VisualTheme.scaled_font_size(BASE_FONT_SIZE, MIN_FONT_SIZE, MAX_FONT_SIZE)
 	var font := _label.get_theme_font("font")
-	var available_width := maxf(1.0, size.x - TEXT_HORIZONTAL_PADDING * 2.0)
+	var padding := TEXT_HORIZONTAL_PADDING
+	if PhoneLayout.active:
+		# A new tile keeps its old size until laid out, so use the size it asked for.
+		padding = minf(padding, custom_minimum_size.x * PHONE_PADDING_SHARE)
+		font_size = mini(font_size, maxi(MIN_FONT_SIZE, int(custom_minimum_size.y * PHONE_FONT_SHARE)))
+	var box_width := custom_minimum_size.x if PhoneLayout.active else size.x
+	var available_width := maxf(1.0, box_width - padding * 2.0)
 	var text_width := font.get_string_size(_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size).x
 	if text_width > available_width:
 		font_size = maxi(MIN_FONT_SIZE, floori(float(font_size) * available_width / text_width))

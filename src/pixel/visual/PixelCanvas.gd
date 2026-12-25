@@ -12,6 +12,7 @@ signal click_ready(click: PixelClick)
 signal clicked_while_stopped()
 
 const MARGIN := 24.0
+const PHONE_MARGIN := 6.0
 const TILE_EDGE := 72.0
 const TILE_HEADER := 30.0
 const TILE_FILL_ALPHA := 0.14
@@ -194,7 +195,7 @@ func _palette_size() -> int:
 	return _state.palette.size() if _state != null else 0
 
 func _margin() -> float:
-	return VisualTheme.scaled(MARGIN, 8.0, 80.0)
+	return PHONE_MARGIN if PhoneLayout.active else VisualTheme.scaled(MARGIN, 8.0, 80.0)
 
 func _tile_header() -> float:
 	return VisualTheme.scaled(TILE_HEADER, 16.0, 60.0)
@@ -202,11 +203,14 @@ func _tile_header() -> float:
 ## Tiles shrink on narrow stages so a full palette row always fits.
 func _tile_edge() -> float:
 	var columns := PALETTE_COLUMNS + SPECIAL_TILES
+	if PhoneLayout.active:
+		# Only make room for colors that exist, so each is easier to tap.
+		columns = clampi(_palette_size(), 1, PALETTE_COLUMNS) + SPECIAL_TILES
 	var room := size.x - _margin() * 2.0 - _group_gap() * 2.0
 	return maxf(8.0, minf(VisualTheme.scaled(TILE_EDGE, 40.0, 120.0), room / float(columns)))
 
 func _group_gap() -> float:
-	return VisualTheme.scaled(GROUP_GAP, 8.0, 70.0)
+	return PHONE_MARGIN if PhoneLayout.active else VisualTheme.scaled(GROUP_GAP, 8.0, 70.0)
 
 func _palette_rows() -> int:
 	return maxi(1, ceili(float(_palette_size()) / float(PALETTE_COLUMNS)))

@@ -11,6 +11,8 @@ extends Button
 ## Dragging/pickup emits a "jumptarget" drag whose drop is resolved by
 ## ProgramListView.
 
+const PHONE_PADDING := 10.0
+
 var owner_block: InstructionBlock
 
 func _init(p_owner: InstructionBlock) -> void:
@@ -35,7 +37,8 @@ func _init(p_owner: InstructionBlock) -> void:
 	button_up.connect(_on_button_up)
 
 func apply_ui_scale() -> void:
-	VisualTheme.apply_button_size_mult(self, Vector2(52, 28), 18, InstructionBlock.font_scale, 24.0)
+	VisualTheme.apply_button_size_mult(self, Vector2(52, 28), 18, InstructionBlock.text_scale(), PHONE_PADDING if PhoneLayout.active else 24.0)
+	PhoneLayout.grow_chip(self)
 
 func _on_button_up() -> void:
 	if not InstructionBlock.click_to_pickup_enabled:
@@ -53,7 +56,7 @@ func _get_drag_data(_pos: Vector2) -> Variant:
 	if list == null:
 		return null
 	list._begin_jump_drag(owner_block, self)
-	set_drag_preview(_make_preview())
+	set_drag_preview(PhoneLayout.lift_preview(_make_preview()))
 	return drag_payload()
 
 func drag_payload() -> Dictionary:

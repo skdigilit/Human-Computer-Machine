@@ -31,6 +31,8 @@ const RESIZE_NONE := 0
 const RESIZE_PALETTE_SPLIT := 1
 const RESIZE_EDITOR_SPLIT := 2
 const RESIZE_ROOM_SPLIT := 3
+## Share of an upright phone's height given to the stage.
+const PHONE_STAGE_SHARE := 0.35
 const HCMSettingsScript := preload("res://src/ui/HCMSettings.gd")
 const SettingsOverlayScript := preload("res://src/ui/SettingsOverlay.gd")
 
@@ -103,6 +105,10 @@ func _default_save_path() -> String:
 func _delay_after(_action: StepAction) -> float:
 	return _delay
 
+## Share of an upright phone's height this mode's stage needs.
+func _phone_stage_share() -> float:
+	return PHONE_STAGE_SHARE
+
 ## Status line shown after a reset.
 func _idle_status() -> String:
 	return "Drag a move into the list. Press RUN to watch it!"
@@ -116,6 +122,8 @@ func _ready() -> void:
 	_save_path = _default_save_path() if _save_path == DEFAULT_SAVE_PATH else _save_path
 	_last_pointer_position = get_viewport().get_mouse_position()
 	WindowFitter.fit_once(get_window())
+	PhoneLayout.refresh(get_window())
+	get_window().size_changed.connect(_on_window_resized)
 	set_process(true)
 	VisualTheme.set_viewport_size(get_viewport_rect().size)
 	theme = VisualTheme.make_ui_theme()
@@ -137,6 +145,16 @@ func _ready() -> void:
 	_load_level_pages()
 	_build_background()
 	_build_panels()
+	_prepare_column_sizes()
+	_layout_panels(get_viewport_rect().size)
+	_wire_signals()
+	_delay = _control_bar.initial_delay()
+	_start_fresh()
+	_apply_ui_scale(false)
+	_apply_settings()
+
+## Starting column sizes for the large-screen layout, honouring saved splits.
+func _prepare_column_sizes() -> void:
 	_room_visual_size = _compute_initial_room_size(get_viewport_rect().size)
 	var saved_room_width: float = _settings.get_number(HCMSettingsScript.ROOM_WIDTH)
 	if saved_room_width > 0.0:
@@ -149,12 +167,17 @@ func _ready() -> void:
 	var saved_editor_ratio: float = _settings.get_number(HCMSettingsScript.EDITOR_QUESTION_RATIO)
 	if saved_editor_ratio > 0.0:
 		_editor_question_ratio = saved_editor_ratio
-	_layout_panels(get_viewport_rect().size)
-	_wire_signals()
-	_delay = _control_bar.initial_delay()
-	_start_fresh()
-	_apply_ui_scale(false)
-	_apply_settings()
+
+## Rebuild the panels when a phone is turned, or a window is dragged between
+## phone and large-screen proportions. Ordinary resizes only move the panels.
+func _on_window_resized() -> void:
+	if not PhoneLayout.refresh(get_window()):
+		return
+	VisualTheme.set_viewport_size(get_viewport_rect().size)
+	if not PhoneLayout.active:
+		_prepare_column_sizes()
+	_apply_ui_scale()
+	_reset_run()
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_RESIZED and _room != null:
@@ -171,8 +194,10 @@ func _process(_delta: float) -> void:
 func _input(event: InputEvent) -> void:
 	if event is InputEventMouseMotion:
 		_last_pointer_position = (event as InputEventMouseMotion).position
+		PhoneLayout.finger = _last_pointer_position
 	elif event is InputEventMouseButton:
 		_last_pointer_position = (event as InputEventMouseButton).position
+		PhoneLayout.finger = _last_pointer_position
 	if _settings_overlay != null and _settings_overlay.visible:
 		if event is InputEventKey:
 			var overlay_key := event as InputEventKey
@@ -273,6 +298,9 @@ func _compute_initial_palette_sidebar_ratio(viewport_size: Vector2, room_width: 
 
 ## Size every panel from the current window while preserving room coordinates.
 func _layout_panels(viewport_size: Vector2) -> void:
+	if PhoneLayout.active:
+		_layout_phone_panels(viewport_size)
+		return
 	var gap := _panel_gap()
 	if _room_visual_size == Vector2.ZERO:
 		_room_visual_size = _compute_initial_room_size(viewport_size)
@@ -310,6 +338,23 @@ func _layout_panels(viewport_size: Vector2) -> void:
 	editor_width = maxf(1.0, viewport_size.x - editor_x - gap)
 	_program_list.position = Vector2(editor_x, gap)
 	_program_list.size = Vector2(editor_width, top_height)
+
+## Phone arrangement: see PhonePanels for where everything goes.
+func _layout_phone_panels(viewport_size: Vector2) -> void:
+	var panels := PhonePanels.arrange(
+		viewport_size,
+		_phone_stage_share(),
+		_control_bar.get_combined_minimum_size().y,
+		_palette.get_combined_minimum_size().x
+	)
+	_place(_room, panels.stage)
+	_place(_control_bar, panels.controls)
+	_place(_palette, panels.palette)
+	_place(_program_list, panels.program)
+
+func _place(panel: Control, rect: Rect2) -> void:
+	panel.position = rect.position
+	panel.size = rect.size
 
 func _adaptive_column_widths(content_width: float) -> Array[float]:
 	var ui_scale := VisualTheme.effective_ui_scale()
@@ -567,6 +612,9 @@ func _start_fresh() -> void:
 	_briefing.set_level(_level, _level_index, _levels.size())
 	_palette.build(_level)
 	_program_list.setup(_program, _level.memory_size, _active_page, _program_pages.size())
+	if PhoneLayout.active:
+		# The palette is only as wide as this level's instructions need.
+		_layout_panels(get_viewport_rect().size)
 	_reset_run()
 	_apply_settings()
 

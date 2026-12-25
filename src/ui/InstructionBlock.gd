@@ -35,6 +35,13 @@ const CLICK_MOVE_TOLERANCE := 12.0
 ## without this, the second press would instantly drop what was just picked up,
 ## so a pickup silently cancels and appears never to have happened.
 const DROP_DEBOUNCE_MS := 150
+## Narrowest block on a phone, where the program column has little width.
+const PHONE_MIN_WIDTH := 88.0
+const PHONE_CHIP_PADDING := 6.0
+## Commands with so many operands that a phone drops their leading picture.
+const PHONE_WIDE_OPS: Array[InstructionDef.Op] = [
+	InstructionDef.Op.WRITE, InstructionDef.Op.MOVE, InstructionDef.Op.TICK, InstructionDef.Op.GRID,
+]
 
 var op: InstructionDef.Op
 var is_palette: bool
@@ -90,6 +97,8 @@ const PROGRESS_FILL := Color(1.0, 1.0, 1.0, 0.3)
 ## release without travelling), not on the raw press. Starting on release keeps
 ## Godot's native drag-detection — armed on press because _get_drag_data is
 ## overridden — from stealing the gesture when a trackpad jitters mid-click.
+## Tells a scroll from a drag on a phone's palette; null everywhere else.
+var _palette_swipe: PaletteSwipe = null
 var _pickup_press_active: bool = false
 var _pickup_press_pos: Vector2 = Vector2.ZERO
 
@@ -114,6 +123,10 @@ func _ready() -> void:
 		tooltip_text = InstructionDef.tooltip_for(op)
 		return
 	custom_minimum_size = VisualTheme.scaled_size(Vector2(150, 0), Vector2(80, 0), Vector2(900, 0))
+	if PhoneLayout.active:
+		custom_minimum_size = Vector2(PHONE_MIN_WIDTH, PhoneLayout.TOUCH_HEIGHT)
+		if is_palette:
+			_palette_swipe = PaletteSwipe.new(self)
 	size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	# Native hover tooltip explaining the command. The Viewport walks up from the
 	# hovered child (label / chip) to this block for the text, so one assignment
@@ -121,12 +134,12 @@ func _ready() -> void:
 	tooltip_text = InstructionDef.tooltip_for(op)
 
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", VisualTheme.scaled_int(6, 2, 28))
+	row.add_theme_constant_override("separation", PhoneLayout.BLOCK_SPACING if PhoneLayout.active and not is_palette else VisualTheme.scaled_int(6, 2, 28))
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var margin := MarginContainer.new()
 	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	for side in ["left", "right"]:
-		margin.add_theme_constant_override("margin_" + side, VisualTheme.scaled_int(10, 4, 48))
+		margin.add_theme_constant_override("margin_" + side, PhoneLayout.BLOCK_PADDING if PhoneLayout.active else VisualTheme.scaled_int(10, 4, 48))
 	for side in ["top", "bottom"]:
 		margin.add_theme_constant_override("margin_" + side, VisualTheme.scaled_int(6, 2, 32))
 	margin.add_child(row)
@@ -137,7 +150,14 @@ func _ready() -> void:
 		row.add_child(_make_command_part(ABOVE_ZERO_PALETTE_SUFFIX, 17, Color.html("#FBF7EE")))
 
 	if not is_palette:
+		if PhoneLayout.active and PHONE_WIDE_OPS.has(op):
+			# The word and colour already name it; the picture's width is needed.
+			row.get_child(0).hide()
 		_build_operand(row)
+
+## A finger resting on a block is about to drag it, so a phone shows no tooltip.
+func _get_tooltip(_at_position: Vector2) -> String:
+	return "" if PhoneLayout.active else tooltip_text
 
 func _on_mouse_entered() -> void:
 	InstructionBlock._hovered_instruction_block = self
@@ -157,7 +177,7 @@ func _add_command_label(row: HBoxContainer, word_font_size: int, color: Color) -
 		var symbol_kind := SnakeMemoryIcon.Kind.DIRECTION if op == InstructionDef.Op.MOVE else SnakeMemoryIcon.Kind.KEY
 		var symbol := SnakeMemoryIcon.new(symbol_kind)
 		symbol.ink = color
-		var edge := float(VisualTheme.scaled_int(float(glyph_size) * font_scale, 6, 320))
+		var edge := float(VisualTheme.scaled_int(float(glyph_size) * text_scale(), 6, 320))
 		symbol.custom_minimum_size = Vector2(edge, edge)
 		glyph = symbol
 	elif icon_name.is_empty():
@@ -182,7 +202,7 @@ func _make_command_part(text: String, base_font_size: int, color: Color) -> Labe
 	lbl.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	lbl.add_theme_color_override("font_color", color)
 	VisualTheme.apply_ui_font(lbl)
-	VisualTheme.apply_font_size_mult(lbl, base_font_size, font_scale, 6, 320)
+	VisualTheme.apply_font_size_mult(lbl, base_font_size, text_scale(), 6, 320)
 	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return lbl
 
@@ -194,7 +214,7 @@ func _make_command_icon(icon_name: String, base_font_size: int, color: Color) ->
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var edge := float(VisualTheme.scaled_int(float(base_font_size) * font_scale, 6, 320))
+	var edge := float(VisualTheme.scaled_int(float(base_font_size) * text_scale(), 6, 320))
 	icon.custom_minimum_size = Vector2(edge, edge)
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return icon
@@ -247,6 +267,10 @@ func _build_param_chip(row: HBoxContainer) -> void:
 	if _param_chip:
 		row.add_child(_param_chip)
 
+## The accessibility text size, combined with the phone's own block text size.
+static func text_scale() -> float:
+	return font_scale * PhoneLayout.BLOCK_TEXT_SCALE if PhoneLayout.active else font_scale
+
 ## A small light chip-button used for operands and jump targets.
 func _make_chip(text: String) -> Button:
 	var b := Button.new()
@@ -258,7 +282,8 @@ func _make_chip(text: String) -> Button:
 	b.add_theme_stylebox_override("pressed", style)
 	VisualTheme.apply_ui_font(b)
 	VisualTheme.set_button_font_color(b, Color.html("#3A3526"))
-	VisualTheme.apply_button_size_mult(b, Vector2(34, 28), 18, font_scale, 20.0)
+	VisualTheme.apply_button_size_mult(b, Vector2(34, 28), 18, text_scale(), PHONE_CHIP_PADDING if PhoneLayout.active else 20.0)
+	PhoneLayout.grow_chip(b)
 	return b
 
 ## Cycle the memory tile this instruction refers to.
@@ -403,8 +428,10 @@ func _get_drag_data(_pos: Vector2) -> Variant:
 	# stuck on screen. Click-to-pickup is the only path in that mode.
 	if click_to_pickup_enabled or op == InstructionDef.Op.END_IF:
 		return null
+	if _palette_swipe != null and _palette_swipe.claims_drag():
+		return null
 	var data := _make_drag_payload()
-	set_drag_preview(_make_preview())
+	set_drag_preview(PhoneLayout.lift_preview(_make_preview()))
 	_set_instruction_drag_cursor(true)
 	return data
 
@@ -415,6 +442,8 @@ func _get_drag_data(_pos: Vector2) -> Variant:
 ## past the drag threshold. Waiting for the release means the pickup keys off a
 ## gesture the drag system has already declined to claim.
 func _gui_input(event: InputEvent) -> void:
+	if _palette_swipe != null:
+		_palette_swipe.track(event)
 	if not click_to_pickup_enabled or op == InstructionDef.Op.END_IF:
 		return
 	if event is InputEventMouseButton:

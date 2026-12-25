@@ -8,6 +8,7 @@ extends HBoxContainer
 
 signal value_changed()
 
+const PHONE_VALUE_WIDTH := 24.0
 const CHIP_FILL := "#F3ECD8"
 const CHIP_BORDER := "#B9AE8C"
 const CHIP_TEXT := "#3A3526"
@@ -53,9 +54,13 @@ func _make_step_button(label: String, direction: int) -> Button:
 func apply_ui_scale() -> void:
 	add_theme_constant_override("separation", VisualTheme.scaled_int(4, 1, 20))
 	for button in [_minus, _plus]:
-		VisualTheme.apply_button_size_mult(button, Vector2(28, 28), 18, InstructionBlock.font_scale, 10.0)
-	VisualTheme.apply_font_size_mult(_value, 17, InstructionBlock.font_scale, 6, 320)
-	_value.custom_minimum_size = Vector2(VisualTheme.scaled(52.0 * InstructionBlock.font_scale, 30.0, 260.0), 0.0)
+		VisualTheme.apply_button_size_mult(button, Vector2(28, 28), 18, InstructionBlock.text_scale(), 10.0)
+		PhoneLayout.grow_chip(button)
+	VisualTheme.apply_font_size_mult(_value, 17, InstructionBlock.text_scale(), 6, 320)
+	_value.custom_minimum_size = Vector2(VisualTheme.scaled(52.0 * InstructionBlock.text_scale(), 30.0, 260.0), 0.0)
+	if PhoneLayout.active:
+		add_theme_constant_override("separation", 1)
+		_value.custom_minimum_size.x = PHONE_VALUE_WIDTH
 
 ## Show the current value in the opcode's own units.
 func refresh() -> void:

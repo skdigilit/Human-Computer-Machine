@@ -12,6 +12,9 @@ const SNAKE_SAVE_PATH := "user://snake_pages.json"
 ## Read-only compatibility for instruction pages saved with the former key rows.
 ## Game._save_current_level preserves their metadata without rewriting it.
 var _key_handlers_by_page: Array[Array] = []
+## Swipes on the board stand in for arrow keys on a phone.
+var _swipe := SnakeSwipe.new()
+const PHONE_BOARD_SHARE := 0.42
 
 func _ready() -> void:
 	super()
@@ -19,6 +22,18 @@ func _ready() -> void:
 	# The wait block in the program shows the arena countdown progress.
 	if _room is SnakeArena:
 		(_room as SnakeArena).wait_progress.connect(_on_wait_progress)
+
+## A phone has no arrow keys, so swiping the board presses them.
+func _input(event: InputEvent) -> void:
+	var overlay_open := _settings_overlay != null and _settings_overlay.visible
+	if PhoneLayout.active and not overlay_open and not get_viewport().gui_is_dragging():
+		var arrow := _swipe.read(event, _room.get_global_rect())
+		if arrow != KEY_NONE:
+			var key := InputEventKey.new()
+			key.keycode = arrow
+			key.pressed = true
+			_handle_mode_key(key)
+	super(event)
 
 # --- Game hooks ----------------------------------------------------------------
 
@@ -52,7 +67,12 @@ func _default_save_path() -> String:
 func _delay_after(_action: StepAction) -> float:
 	return 0.0
 
+func _phone_stage_share() -> float:
+	return PHONE_BOARD_SHARE
+
 func _idle_status() -> String:
+	if PhoneLayout.active:
+		return "KEY PRESS [0] records swipes. MOVE [0] reads the stored one."
 	return "KEY PRESS [0] records keys. WAIT, then MOVE [0] reads the stored key."
 
 ## Capture printable keys while a run is active. Armed KEY PRESS slots update

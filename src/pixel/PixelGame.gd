@@ -8,6 +8,7 @@ extends Game
 const PIXEL_SAVE_PATH := "user://pixel_pages.json"
 ## Slider position from which steps run with no pause at all.
 const INSTANT_SPEED_FRACTION := 0.99
+const PHONE_CANVAS_SHARE := 0.46
 const DRAW_STATUS := "Click a color, then draw!"
 
 var _store: PixelDrawingStore = null
@@ -56,7 +57,13 @@ func _level_index_setting_key() -> String:
 func _default_save_path() -> String:
 	return PIXEL_SAVE_PATH
 
+## Drawing with a finger needs a bigger grid.
+func _phone_stage_share() -> float:
+	return PHONE_CANVAS_SHARE
+
 func _idle_status() -> String:
+	if PhoneLayout.active and PhoneLayout.landscape:
+		return "Turn the phone upright to draw."
 	return "Press RUN to start the Pixel Editor."
 
 ## Remind the player to press RUN, or what is wrong with the open file.

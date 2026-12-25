@@ -24,6 +24,15 @@ const SWAP_BUTTON_GAP := 14.0
 const TILE_INDEX_FONT_SIZE := 22
 const TILE_INDEX_HEIGHT := 28
 const TILE_INDEX_GAP := 12
+## Phone floor: no decoration, chutes right under their labels, and larger text
+## because the whole floor is drawn small. Sizes are in floor units.
+const PHONE_CHUTE_TOP_ROW := 1
+const PHONE_MIN_COLUMNS := 12
+const PHONE_SIGN_FONT_SIZE := 34
+const PHONE_TILE_INDEX_FONT_SIZE := 32
+const PHONE_TILE_INDEX_HEIGHT := 40
+const PHONE_SWAP_BUTTON_SIZE := Vector2(220.0, 104.0)
+const PHONE_SWAP_FONT_SIZE := 38
 
 var _content_root: Control
 var _test_case_swap_button: Button
@@ -61,6 +70,8 @@ func _draw() -> void:
 	var ink := Color.html(VisualTheme.ROOM_FLOOR_DARK)
 	var paper := Color.html(VisualTheme.PAPER)
 	draw_rect(Rect2(Vector2.ZERO, size), ink)
+	if PhoneLayout.active:
+		return
 	draw_set_transform(_content_offset, 0.0, Vector2(_content_scale, _content_scale))
 
 	# Warehouse decoration is assembled only from full grid cells.
@@ -98,6 +109,8 @@ func set_virtual_size(p_size: Vector2) -> void:
 ## Build the whole room for a level. Safe to call again to restart.
 func setup(level: Level) -> void:
 	_clear_children()
+	if PhoneLayout.active:
+		_fit_phone_floor(level)
 	_ensure_content_root()
 	_compute_layout(level)
 	_build_floor()
@@ -136,11 +149,19 @@ func restart(level: Level) -> void:
 
 # --- Layout -------------------------------------------------------------------
 
+## Shape the floor to the phone's stage: just tall enough for the chutes, and as
+## wide as the stage allows, so everything is drawn as large as it can be.
+func _fit_phone_floor(level: Level) -> void:
+	var slots := maxi(MIN_CHUTE_SLOTS, maxi(level.inbox.size(), level.expected_outbox.size()))
+	var height := (PHONE_CHUTE_TOP_ROW + slots + 0.25) * CELL
+	var aspect := size.x / maxf(1.0, size.y)
+	_virtual_size = Vector2(maxf(height * aspect, PHONE_MIN_COLUMNS * CELL), height)
+
 func _compute_layout(level: Level) -> void:
 	var columns := maxi(12, floori(_virtual_size.x / CELL))
 	_inbox_x = CELL * 1.5
 	_outbox_x = CELL * (columns - 1.5)
-	_chute_top = CELL * CHUTE_TOP_ROW
+	_chute_top = CELL * (PHONE_CHUTE_TOP_ROW if PhoneLayout.active else CHUTE_TOP_ROW)
 	_worker_home = WORKER_HOME_CELL * CELL
 
 	_tile_centers.clear()
@@ -148,6 +169,9 @@ func _compute_layout(level: Level) -> void:
 	var start_column := floori((columns - count) * 0.5)
 	# Keep memory central on taller windows, with one clear row below for the worker.
 	var memory_row := maxi(3, floori(_virtual_size.y / CELL * 0.5) - 1)
+	if PhoneLayout.active:
+		memory_row = 2
+		_worker_home = Vector2(columns * 0.5, memory_row + 2.0) * CELL
 	var row_y := (memory_row + 0.5) * CELL
 	for i in count:
 		_tile_centers.append(Vector2((start_column + i + 0.5) * CELL, row_y))
@@ -189,8 +213,9 @@ func _build_chute(center_x: float, label_text: String, frame_color: Color, slot_
 	var sign := Label.new()
 	sign.text = label_text
 	sign.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	sign.set_meta("base_font_size", 23)
-	VisualTheme.apply_font_size(sign, 23, 6, 160)
+	var sign_font_size := PHONE_SIGN_FONT_SIZE if PhoneLayout.active else 23
+	sign.set_meta("base_font_size", sign_font_size)
+	VisualTheme.apply_font_size(sign, sign_font_size, 6, 160)
 	# The station label shares its chute's command-family colour. Keep it clean
 	# and flat so the label does not compete with the coloured chute border.
 	sign.add_theme_color_override("font_color", frame_color)
@@ -213,8 +238,14 @@ func _build_test_case_swap_button(level: Level) -> void:
 		_inbox_x - button.size.x * 0.5,
 		_chute_top + CELL * maxi(MIN_CHUTE_SLOTS, level.inbox.size()) + SWAP_BUTTON_GAP
 	)
-	button.set_meta("base_font_size", 18)
-	VisualTheme.apply_font_size(button, 18, 10, 36)
+	var button_font_size := 18
+	if PhoneLayout.active:
+		# Under the chute it would be too small to tap, so use the free floor.
+		button_font_size = PHONE_SWAP_FONT_SIZE
+		button.size = PHONE_SWAP_BUTTON_SIZE
+		button.position = Vector2((_inbox_x + _outbox_x - button.size.x) * 0.5, _virtual_size.y - button.size.y - SWAP_BUTTON_GAP)
+	button.set_meta("base_font_size", button_font_size)
+	VisualTheme.apply_font_size(button, button_font_size, 10, 40)
 	var normal := VisualTheme.make_box_style(InstructionDef.COLOR_IO, VisualTheme.BOX_BORDER)
 	var hover := VisualTheme.make_box_style(
 		Color.html(InstructionDef.COLOR_IO).lightened(0.12).to_html(false),
@@ -252,11 +283,13 @@ func _build_tiles(level: Level) -> void:
 		idx.text = "[%d]" % i
 		idx.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		idx.add_theme_color_override("font_color", salmon)
-		idx.set_meta("base_font_size", TILE_INDEX_FONT_SIZE)
-		VisualTheme.apply_font_size(idx, TILE_INDEX_FONT_SIZE, 6, 140)
-		idx.size = Vector2(CELL, TILE_INDEX_HEIGHT)
+		var index_font_size := PHONE_TILE_INDEX_FONT_SIZE if PhoneLayout.active else TILE_INDEX_FONT_SIZE
+		var index_height := PHONE_TILE_INDEX_HEIGHT if PhoneLayout.active else TILE_INDEX_HEIGHT
+		idx.set_meta("base_font_size", index_font_size)
+		VisualTheme.apply_font_size(idx, index_font_size, 6, 140)
+		idx.size = Vector2(CELL, index_height)
 		# Lift the index clear of the tile so there is visible space between them.
-		idx.position = _tile_centers[i] - Vector2(CELL * 0.5, CELL * 0.5 + TILE_INDEX_HEIGHT + TILE_INDEX_GAP)
+		idx.position = _tile_centers[i] - Vector2(CELL * 0.5, CELL * 0.5 + index_height + TILE_INDEX_GAP)
 		idx.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		_content_root.add_child(idx)
 

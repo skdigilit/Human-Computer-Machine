@@ -25,6 +25,11 @@ const BOARD_FRAME := VisualTheme.STATION_FRAME
 ## Memory tile tint and inner padding, echoing RoomView's floor tiles.
 const TILE_FILL_ALPHA := 0.14
 const TILE_PADDING := 8.0
+## Smaller memory tiles on a phone leave the height for the board.
+const PHONE_TILE_EDGE := 28.0
+const PHONE_ADDRESS_FONT_SIZE := 15
+const PHONE_HUD_HEIGHT := 76.0
+const PHONE_BOARD_MARGIN := 6.0
 
 var _state: SnakeState = null
 var _level: SnakeLevel = null
@@ -192,7 +197,7 @@ func _add_hud_slot(row: HBoxContainer, index: int, memory_style: bool, descripti
 		address.text = "[%d]" % index
 		address.add_theme_color_override("font_color", Color.html(InstructionDef.COLOR_MEMORY))
 		VisualTheme.apply_ui_font(address, true)
-		VisualTheme.apply_font_size(address, 21, 12, 38)
+		VisualTheme.apply_font_size(address, PHONE_ADDRESS_FONT_SIZE if PhoneLayout.active else 21, 12, 38)
 		header.add_child(address)
 	var frame := PanelContainer.new()
 	var frame_style := StyleBoxFlat.new()
@@ -206,7 +211,7 @@ func _add_hud_slot(row: HBoxContainer, index: int, memory_style: bool, descripti
 	frame.tooltip_text = description
 	column.add_child(frame)
 	var box := NumberBox.new()
-	var edge := VisualTheme.scaled(58.0, 46.0, 96.0)
+	var edge := PHONE_TILE_EDGE if PhoneLayout.active else VisualTheme.scaled(58.0, 46.0, 96.0)
 	box.custom_minimum_size = Vector2(edge, edge)
 	box.size = Vector2(edge, edge)
 	box.pivot_offset = Vector2.ONE * edge * 0.5
@@ -219,6 +224,12 @@ func _layout_hud() -> void:
 		return
 	_hud.position = Vector2(0.0, 0.0)
 	_hud.size = Vector2(size.x, _hud_height())
+	if _hud_is_beside_board():
+		_hud.size = Vector2(size.x - size.y, size.y)
+
+## A phone on its side is too short to stack the memory above the board.
+func _hud_is_beside_board() -> bool:
+	return PhoneLayout.active and PhoneLayout.landscape
 
 func _refresh_hud() -> void:
 	for i in mini(_memory_boxes.size(), _memory_values.size()):
@@ -227,7 +238,7 @@ func _refresh_hud() -> void:
 		_memory_boxes[i].set_display_text(SnakeKey.display(value) if is_key else ("—" if value == StepAction.NULL_VALUE else str(value)))
 
 func _hud_height() -> float:
-	return VisualTheme.scaled(HUD_HEIGHT, 36.0, 160.0)
+	return PHONE_HUD_HEIGHT if PhoneLayout.active else VisualTheme.scaled(HUD_HEIGHT, 36.0, 160.0)
 
 # --- Wait bar -----------------------------------------------------------------
 
@@ -240,6 +251,9 @@ func _on_wait_progress(elapsed_fraction: float) -> void:
 ## The largest square that fits below the HUD,
 ## centred horizontally.
 func board_rect() -> Rect2:
+	if _hud_is_beside_board():
+		var side := maxf(1.0, size.y - PHONE_BOARD_MARGIN * 2.0)
+		return Rect2(size.x - side - PHONE_BOARD_MARGIN, PHONE_BOARD_MARGIN, side, side)
 	var margin := VisualTheme.scaled(BOARD_MARGIN, 8.0, 80.0)
 	var top := _hud_height()
 	var bottom := margin
