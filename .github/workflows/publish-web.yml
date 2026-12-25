@@ -1,0 +1,72 @@
+# Builds the web version of the game and publishes it to GitHub Pages on every
+# push to main. The repository's Pages source must be set to "GitHub Actions".
+name: Publish web game
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+env:
+  # Keep this the same as the Godot version used to develop the game.
+  GODOT_VERSION: "4.8"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Restore Godot
+        id: godot
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/godot
+            ~/.local/share/godot/export_templates
+          key: godot-${{ env.GODOT_VERSION }}-web-nothreads
+
+      - name: Download Godot and its web template
+        if: steps.godot.outputs.cache-hit != 'true'
+        run: |
+          base="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable"
+          templates="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+          mkdir -p "$HOME/godot" "$templates"
+          curl -fsSL -o "$RUNNER_TEMP/godot.zip" "${base}_linux.x86_64.zip"
+          curl -fsSL -o "$RUNNER_TEMP/templates.tpz" "${base}_export_templates.tpz"
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot"
+          mv "$RUNNER_TEMP"/godot/Godot_v* "$HOME/godot/godot"
+          chmod +x "$HOME/godot/godot"
+          unzip -q -j "$RUNNER_TEMP/templates.tpz" templates/version.txt 'templates/web_nothreads_*.zip' -d "$templates"
+
+      - name: Build the web game
+        run: |
+          mkdir -p hcm_export_web
+          "$HOME/godot/godot" --headless --path . --import
+          "$HOME/godot/godot" --headless --path . --export-release Web hcm_export_web/index.html
+          test -s hcm_export_web/index.html
+          test -s hcm_export_web/index.wasm
+          test -s hcm_export_web/index.pck
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: hcm_export_web
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

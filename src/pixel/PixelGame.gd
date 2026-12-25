@@ -32,6 +32,7 @@ func _ready() -> void:
 	canvas.file_bar.new_requested.connect(_on_new_drawing)
 	canvas.file_bar.text_requested.connect(_on_read_file_as_text)
 	canvas.file_bar.folder_requested.connect(_on_show_file_in_folder)
+	canvas.file_bar.download_requested.connect(_on_download_file)
 	get_window().files_dropped.connect(_on_files_dropped)
 
 func _canvas() -> PixelCanvas:
@@ -188,6 +189,13 @@ func _on_read_file_as_text() -> void:
 func _on_show_file_in_folder() -> void:
 	if _require_saved_file():
 		OS.shell_show_in_file_manager(ProjectSettings.globalize_path(_store.current_path))
+
+## Give the player their own copy of the open file; used in a web browser.
+func _on_download_file() -> void:
+	if not _require_saved_file():
+		return
+	var error := PixelDrawingDownload.start(_store.current_path)
+	_control_bar.set_status(error if not error.is_empty() else "Downloaded %s" % _store.current_name())
 
 func _require_saved_file() -> bool:
 	if not _store.has_file():

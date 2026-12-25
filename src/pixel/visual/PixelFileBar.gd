@@ -2,11 +2,13 @@ class_name PixelFileBar
 extends HBoxContainer
 
 ## The strip under the drawing: the open file's name, and picture buttons to
-## start a new drawing, read the file as text, or find it in its folder.
+## start a new drawing, read the file as text, or find it in its folder. In a
+## web browser the last two are replaced by one that downloads the file.
 
 signal new_requested()
 signal text_requested()
 signal folder_requested()
+signal download_requested()
 
 const BAR_HEIGHT := 48.0
 const ICON_WIDTH := 24
@@ -26,8 +28,11 @@ func _init() -> void:
 	_name_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_name_label.add_theme_color_override("font_color", Color.html(VisualTheme.PAPER))
 	add_child(_name_label)
-	_add_button("doc.text.fill", "Read the saved file as text", text_requested)
-	_add_button("folder.fill", "Show the saved file in its folder", folder_requested)
+	if OS.has_feature("web"):
+		_add_button("square.and.arrow.down.fill", "Download the saved file (drop it on this page to open it again)", download_requested)
+	else:
+		_add_button("doc.text.fill", "Read the saved file as text", text_requested)
+		_add_button("folder.fill", "Show the saved file in its folder", folder_requested)
 	apply_ui_scale()
 
 static func bar_height() -> float:

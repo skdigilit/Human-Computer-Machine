@@ -4,7 +4,8 @@ extends RefCounted
 ## Chooses where .saksm drawings are kept: in the same folder as the game, so
 ## they are easy to find and travel with it. Some places can't be written to
 ## (Program Files, a mounted .dmg, a locked-down school PC); there, and when
-## running from the Godot editor, drawings go to Documents instead.
+## running from the Godot editor, drawings go to Documents instead. In a web
+## browser only user:// survives a page refresh, so drawings go there.
 
 const DOCUMENTS_FOLDER_NAME := "Pixel Editor"
 const FALLBACK_FOLDER := "user://pixel_drawings"
@@ -12,6 +13,8 @@ const WRITE_TEST_NAME := ".hcm_write_test_%d"
 const MAC_BUNDLE_SUFFIX := ".app/Contents/MacOS"
 
 static func choose() -> String:
+	if OS.has_feature("web"):
+		return FALLBACK_FOLDER
 	if not OS.has_feature("editor"):
 		var beside := beside_executable(OS.get_executable_path())
 		if can_write_in(beside):
