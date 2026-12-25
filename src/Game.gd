@@ -32,7 +32,6 @@ const RESIZE_PALETTE_SPLIT := 1
 const RESIZE_EDITOR_SPLIT := 2
 const RESIZE_ROOM_SPLIT := 3
 ## Share of an upright phone's height given to the stage.
-const PHONE_STAGE_SHARE := 0.35
 const HCMSettingsScript := preload("res://src/ui/HCMSettings.gd")
 const SettingsOverlayScript := preload("res://src/ui/SettingsOverlay.gd")
 
@@ -69,6 +68,8 @@ var _step_buffered: bool = false
 var _manual_step_loop_active: bool = false
 var _delay: float = 0.4
 var _last_pointer_position: Vector2 = Vector2.ZERO
+## A phone shows the panels on one tall page that a finger scrolls.
+var _page := PhonePageScroll.new()
 
 # --- Mode hooks ---------------------------------------------------------------
 # A game mode (e.g. SnakeGame) subclasses Game and overrides only these. Every
@@ -105,9 +106,10 @@ func _default_save_path() -> String:
 func _delay_after(_action: StepAction) -> float:
 	return _delay
 
-## Share of an upright phone's height this mode's stage needs.
-func _phone_stage_share() -> float:
-	return PHONE_STAGE_SHARE
+## Whether the stage needs a finger at `point` for itself right now, so that
+## moving it there must not scroll the phone's page.
+func _stage_wants_finger(_point: Vector2) -> bool:
+	return false
 
 ## Status line shown after a reset.
 func _idle_status() -> String:
@@ -124,6 +126,7 @@ func _ready() -> void:
 	WindowFitter.fit_once(get_window())
 	PhoneLayout.refresh(get_window())
 	get_window().size_changed.connect(_on_window_resized)
+	_page.scrolled.connect(func() -> void: _layout_phone_panels(get_viewport_rect().size))
 	set_process(true)
 	VisualTheme.set_viewport_size(get_viewport_rect().size)
 	theme = VisualTheme.make_ui_theme()
@@ -173,6 +176,7 @@ func _prepare_column_sizes() -> void:
 func _on_window_resized() -> void:
 	if not PhoneLayout.refresh(get_window()):
 		return
+	_page.stop()
 	VisualTheme.set_viewport_size(get_viewport_rect().size)
 	if not PhoneLayout.active:
 		_prepare_column_sizes()
@@ -185,7 +189,9 @@ func _notification(what: int) -> void:
 			_apply_ui_scale(false)
 		_layout_panels(get_viewport_rect().size)
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	if PhoneLayout.active:
+		_page.process(delta, get_viewport().gui_is_dragging(), get_viewport_rect().size.y)
 	if InstructionBlock.has_active_click_pickup():
 		InstructionBlock.update_click_pickup(get_viewport().get_mouse_position(), self)
 	elif get_viewport().gui_is_dragging():
@@ -215,7 +221,11 @@ func _input(event: InputEvent) -> void:
 		InstructionBlock.update_click_pickup(motion.position, self)
 		accept_event()
 		return
-	if _handle_resize_input(event):
+	if PhoneLayout.active:
+		if not get_viewport().gui_is_dragging() and _page.handle(event, self, [_palette, _program_list] as Array[Control], _finger_is_needed_at):
+			accept_event()
+			return
+	elif _handle_resize_input(event):
 		return
 	if event is InputEventKey:
 		var key := event as InputEventKey
@@ -343,17 +353,24 @@ func _layout_panels(viewport_size: Vector2) -> void:
 func _layout_phone_panels(viewport_size: Vector2) -> void:
 	var panels := PhonePanels.arrange(
 		viewport_size,
-		_phone_stage_share(),
 		_control_bar.get_combined_minimum_size().y,
+		_control_bar.open_problem_height(),
 		_palette.get_combined_minimum_size().x
 	)
+	_page.set_extent(panels.content_height, viewport_size.y)
 	_place(_room, panels.stage)
 	_place(_control_bar, panels.controls)
 	_place(_palette, panels.palette)
 	_place(_program_list, panels.program)
 
+## Spots where moving a finger does something other than scroll the page.
+func _finger_is_needed_at(point: Vector2) -> bool:
+	if _room.get_global_rect().has_point(point):
+		return _stage_wants_finger(point)
+	return _program_list.get_global_rect().has_point(point) and PhonePageScroll.draggable_at(point, _program_list)
+
 func _place(panel: Control, rect: Rect2) -> void:
-	panel.position = rect.position
+	panel.position = rect.position - Vector2(0.0, roundf(_page.offset))
 	panel.size = rect.size
 
 func _adaptive_column_widths(content_width: float) -> Array[float]:

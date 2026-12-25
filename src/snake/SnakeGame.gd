@@ -14,7 +14,6 @@ const SNAKE_SAVE_PATH := "user://snake_pages.json"
 var _key_handlers_by_page: Array[Array] = []
 ## Swipes on the board stand in for arrow keys on a phone.
 var _swipe := SnakeSwipe.new()
-const PHONE_BOARD_SHARE := 0.42
 
 func _ready() -> void:
 	super()
@@ -67,8 +66,10 @@ func _default_save_path() -> String:
 func _delay_after(_action: StepAction) -> float:
 	return 0.0
 
-func _phone_stage_share() -> float:
-	return PHONE_BOARD_SHARE
+## Swipes steer once a program has started; before that they scroll the page.
+func _stage_wants_finger(point: Vector2) -> bool:
+	var arena := _room as SnakeArena
+	return _vm != null and not _halted and arena.board_rect().has_point(point - arena.global_position)
 
 func _idle_status() -> String:
 	if PhoneLayout.active:

@@ -22,15 +22,17 @@ const SLOW_DELAY := 0.9
 const INITIAL_SPEED_FRACTION := 0.6
 const FULL_ZOOM := 1.0
 ## Phone sizes: one row of finger-sized buttons, then the puzzle, then status.
-const PHONE_MARGIN := 7
+const PHONE_MARGIN := 9
 const PHONE_SPACING := 5
-const PHONE_BUTTON_SIZE := Vector2(57.0, 44.0)
+const PHONE_BUTTON_SIZE := Vector2(59.0, 52.0)
 const PHONE_BUTTON_FONT_SIZE := 13
 const PHONE_LABEL_FONT_SIZE := 11
-const PHONE_SLIDER_SIZE := Vector2(34.0, 44.0)
-const PHONE_STATUS_FONT_SIZE := 13
+const PHONE_SLIDER_SIZE := Vector2(34.0, 52.0)
+const PHONE_STATUS_FONT_SIZE := 14
 const PHONE_STATUS_HIGHLIGHT_FONT_SIZE := 20
-const PHONE_STATUS_HEIGHT := 36.0
+const PHONE_STATUS_HEIGHT := 44.0
+## Between the button row, the puzzle and the status line.
+const PHONE_ROW_SPACING := 9
 const SFSymbolsScript := preload("res://src/ui/SFSymbols.gd")
 const STATUS_TONE_DEFAULT := 0
 const STATUS_TONE_SUCCESS := 1
@@ -136,7 +138,7 @@ func _arrange_rows() -> void:
 		return
 	if PhoneLayout.active:
 		_phone_stack = VBoxContainer.new()
-		_phone_stack.add_theme_constant_override("separation", PHONE_SPACING)
+		_phone_stack.add_theme_constant_override("separation", PHONE_ROW_SPACING)
 		_margin.remove_child(_row)
 		_margin.add_child(_phone_stack)
 		_phone_stack.add_child(_row)
@@ -159,7 +161,7 @@ func _apply_phone_sizes() -> void:
 	for side in ["left", "right", "top", "bottom"]:
 		_margin.add_theme_constant_override("margin_" + side, PHONE_MARGIN)
 	_row.add_theme_constant_override("separation", PHONE_SPACING)
-	_puzzle_column.add_theme_constant_override("separation", PHONE_SPACING)
+	_puzzle_column.add_theme_constant_override("separation", PHONE_ROW_SPACING)
 	_speed_group.custom_minimum_size = Vector2.ZERO
 	_speed_group.add_theme_constant_override("separation", PHONE_SPACING)
 	VisualTheme.apply_font_size(_speed_label, PHONE_LABEL_FONT_SIZE)
@@ -175,6 +177,12 @@ func set_briefing(briefing: BriefingNote) -> void:
 		_puzzle_column.move_child(_status, -1)
 	briefing.collapsed_changed.connect(func(_collapsed: bool) -> void: _size_briefing())
 	_size_briefing()
+
+## How much taller the bar is because the problem statement is open.
+func open_problem_height() -> float:
+	if _briefing == null or _briefing.is_collapsed():
+		return 0.0
+	return _briefing.expanded_height() - _briefing.collapsed_height()
 
 func _size_briefing() -> void:
 	if _briefing == null:

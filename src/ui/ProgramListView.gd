@@ -57,6 +57,10 @@ var _progress_index: int = -1
 var _progress_id: int = -1
 var _progress_fraction: float = 0.0
 var _jump_underlay: Control
+## What is being dragged, kept because Godot forgets it before the drag ends.
+var _drag_data: Variant = null
+## Where the list was when the row centres were cached.
+var _cached_top: float = 0.0
 var _page_header: HBoxContainer
 ## Hides jump lines that scroll up behind the page buttons on a phone.
 var _header_cover: ColorRect
@@ -233,6 +237,10 @@ func _apply_scroll_offsets() -> void:
 	_scroll.offset_left = inset
 	_scroll.offset_top = _header_height()
 	_scroll.offset_bottom = -inset
+	if _jump_underlay != null:
+		_jump_underlay.clip_contents = PhoneLayout.active
+		_jump_underlay.offset_top = _header_height() if PhoneLayout.active else 0.0
+		_jump_underlay.offset_bottom = -inset if PhoneLayout.active else 0.0
 	# The longest snake lines are wider than a phone's program column.
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER if PhoneLayout.active else ScrollContainer.SCROLL_MODE_DISABLED
 
@@ -530,8 +538,20 @@ func _notification(what: int) -> void:
 			# stable (inserting the slot must not move the thresholds = no jitter).
 			_cache_row_centers()
 			_drop_handled = false
+			_drag_data = get_viewport().gui_get_drag_data()
 		NOTIFICATION_DRAG_END:
+			_catch_missed_drop()
 			_end_drag_session()
+
+## On a phone the list can scroll under a resting finger, and Godot then drops on
+## whatever it last saw there. Any release over the list still counts as a drop.
+func _catch_missed_drop() -> void:
+	var data: Variant = _drag_data
+	_drag_data = null
+	if not PhoneLayout.active or _drop_handled or not _is_mouse_over_list():
+		return
+	if data is Dictionary and data.has(InstructionBlock.DRAG_KIND):
+		drop_at(PhoneLayout.finger, data)
 
 ## Called by a program block when it starts being dragged, so we can dim it and
 ## know which line to remove if it is dropped outside the list.
@@ -657,6 +677,7 @@ func _insert_index(global_y: float) -> int:
 	return _row_centers.size()
 
 func _cache_row_centers() -> void:
+	_cached_top = global_position.y
 	_row_centers.clear()
 	for block in _blocks:
 		_row_centers.append(block.get_global_rect().get_center().y)
@@ -737,8 +758,15 @@ func _process(delta: float) -> void:
 ## A phone shows few lines at once, so holding a dragged block near the top or
 ## bottom scrolls the list to reach the others.
 func _scroll_near_edge(delta: float) -> void:
+	# The whole page may have scrolled since the centres were cached.
+	var page_shift := global_position.y - _cached_top
+	if page_shift != 0.0:
+		_cached_top = global_position.y
+		for i in _row_centers.size():
+			_row_centers[i] += page_shift
 	var pointer := PhoneLayout.pointer_position(self)
-	var area := _scroll.get_global_rect()
+	# Only the part of the list that is on the screen.
+	var area := _scroll.get_global_rect().intersection(get_viewport_rect())
 	if not area.has_point(pointer):
 		return
 	var direction := 0.0
@@ -779,6 +807,8 @@ func _update_jump_underlay() -> void:
 func _draw_jump_underlay() -> void:
 	if program == null:
 		return
+	# On a phone the underlay is cut to the scrolling area; keep list coordinates.
+	_jump_underlay.draw_set_transform(-_jump_underlay.position)
 	_draw_if_braces()
 	var connectors := _build_connectors()
 	var hovered: Dictionary = {}

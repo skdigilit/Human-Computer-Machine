@@ -126,7 +126,7 @@ func _ready() -> void:
 	if PhoneLayout.active:
 		custom_minimum_size = Vector2(PHONE_MIN_WIDTH, PhoneLayout.TOUCH_HEIGHT)
 		if is_palette:
-			_palette_swipe = PaletteSwipe.new(self)
+			pass # PhonePageScroll now tells a scroll from a drag for every panel.
 	size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	# Native hover tooltip explaining the command. The Viewport walks up from the
 	# hovered child (label / chip) to this block for the text, so one assignment

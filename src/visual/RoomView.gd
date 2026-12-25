@@ -27,7 +27,9 @@ const TILE_INDEX_GAP := 12
 ## Phone floor: no decoration, chutes right under their labels, and larger text
 ## because the whole floor is drawn small. Sizes are in floor units.
 const PHONE_CHUTE_TOP_ROW := 1
-const PHONE_MIN_COLUMNS := 12
+const PHONE_MIN_COLUMNS := 9
+## Columns the two chutes and the gaps beside the memory row need.
+const PHONE_CHUTE_COLUMNS := 5
 const PHONE_SIGN_FONT_SIZE := 34
 const PHONE_TILE_INDEX_FONT_SIZE := 32
 const PHONE_TILE_INDEX_HEIGHT := 40
@@ -155,10 +157,11 @@ func _fit_phone_floor(level: Level) -> void:
 	var slots := maxi(MIN_CHUTE_SLOTS, maxi(level.inbox.size(), level.expected_outbox.size()))
 	var height := (PHONE_CHUTE_TOP_ROW + slots + 0.25) * CELL
 	var aspect := size.x / maxf(1.0, size.y)
-	_virtual_size = Vector2(maxf(height * aspect, PHONE_MIN_COLUMNS * CELL), height)
+	var width := maxi(PHONE_MIN_COLUMNS, level.memory_size + PHONE_CHUTE_COLUMNS) * CELL
+	_virtual_size = Vector2(maxf(height * aspect, width), maxf(height, width / aspect))
 
 func _compute_layout(level: Level) -> void:
-	var columns := maxi(12, floori(_virtual_size.x / CELL))
+	var columns := maxi(PHONE_MIN_COLUMNS if PhoneLayout.active else 12, floori(_virtual_size.x / CELL))
 	_inbox_x = CELL * 1.5
 	_outbox_x = CELL * (columns - 1.5)
 	_chute_top = CELL * (PHONE_CHUTE_TOP_ROW if PhoneLayout.active else CHUTE_TOP_ROW)
@@ -173,8 +176,12 @@ func _compute_layout(level: Level) -> void:
 		memory_row = 2
 		_worker_home = Vector2(columns * 0.5, memory_row + 2.0) * CELL
 	var row_y := (memory_row + 0.5) * CELL
+	var row_x := float(start_column)
+	if PhoneLayout.active:
+		# Exactly centred, so a narrow floor keeps a gap beside both chutes.
+		row_x = (columns - count) * 0.5
 	for i in count:
-		_tile_centers.append(Vector2((start_column + i + 0.5) * CELL, row_y))
+		_tile_centers.append(Vector2((row_x + i + 0.5) * CELL, row_y))
 
 func _bottom_decoration_row() -> int:
 	return floori(_virtual_size.y / CELL) - 1

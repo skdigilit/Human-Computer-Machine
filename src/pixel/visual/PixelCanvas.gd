@@ -110,6 +110,10 @@ func set_visible_memory(show_mouse: bool, show_brush: bool) -> void:
 	_show_brush = show_brush
 	queue_redraw()
 
+## Whether a finger at `point` would draw on the grid.
+func draws_at(point: Vector2) -> bool:
+	return _accepts_clicks and _has_drawing() and board_rect().has_point(point)
+
 func set_accepts_clicks(accepts: bool) -> void:
 	_accepts_clicks = accepts
 	if not accepts:

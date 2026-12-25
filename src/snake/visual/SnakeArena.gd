@@ -26,9 +26,11 @@ const BOARD_FRAME := VisualTheme.STATION_FRAME
 const TILE_FILL_ALPHA := 0.14
 const TILE_PADDING := 8.0
 ## Smaller memory tiles on a phone leave the height for the board.
-const PHONE_TILE_EDGE := 28.0
+const PHONE_TILE_EDGE := 34.0
 const PHONE_ADDRESS_FONT_SIZE := 15
-const PHONE_HUD_HEIGHT := 76.0
+const PHONE_HUD_HEIGHT := 86.0
+## Width kept for the memory tiles when they sit beside the board.
+const PHONE_SIDE_HUD_WIDTH := 100.0
 const PHONE_BOARD_MARGIN := 6.0
 
 var _state: SnakeState = null
@@ -225,7 +227,7 @@ func _layout_hud() -> void:
 	_hud.position = Vector2(0.0, 0.0)
 	_hud.size = Vector2(size.x, _hud_height())
 	if _hud_is_beside_board():
-		_hud.size = Vector2(size.x - size.y, size.y)
+		_hud.size = Vector2(board_rect().position.x, size.y)
 
 ## A phone on its side is too short to stack the memory above the board.
 func _hud_is_beside_board() -> bool:
@@ -252,8 +254,9 @@ func _on_wait_progress(elapsed_fraction: float) -> void:
 ## centred horizontally.
 func board_rect() -> Rect2:
 	if _hud_is_beside_board():
-		var side := maxf(1.0, size.y - PHONE_BOARD_MARGIN * 2.0)
-		return Rect2(size.x - side - PHONE_BOARD_MARGIN, PHONE_BOARD_MARGIN, side, side)
+		var tiles := maxf(PHONE_SIDE_HUD_WIDTH, _hud.get_combined_minimum_size().x if _hud != null else 0.0)
+		var side := maxf(1.0, minf(size.y - PHONE_BOARD_MARGIN * 2.0, size.x - tiles - PHONE_BOARD_MARGIN * 2.0))
+		return Rect2(size.x - side - PHONE_BOARD_MARGIN, (size.y - side) * 0.5, side, side)
 	var margin := VisualTheme.scaled(BOARD_MARGIN, 8.0, 80.0)
 	var top := _hud_height()
 	var bottom := margin

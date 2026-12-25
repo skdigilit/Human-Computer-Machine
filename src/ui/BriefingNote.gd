@@ -10,10 +10,10 @@ signal collapsed_changed(collapsed: bool)
 ## Compact sizes for a phone, where the note is one row of the control strip.
 const PHONE_MARGIN := 5
 const PHONE_RADIUS := 8
-const PHONE_BUTTON_SIZE := Vector2(37.0, 38.0)
+const PHONE_BUTTON_SIZE := Vector2(37.0, 44.0)
 const PHONE_TITLE_FONT_SIZE := 15
-const PHONE_BODY_FONT_SIZE := 15
-const PHONE_BODY_HEIGHT := 84.0
+const PHONE_BODY_FONT_SIZE := 16
+const PHONE_BODY_HEIGHT := 150.0
 
 var _body: Label
 var _body_scroll: ScrollContainer

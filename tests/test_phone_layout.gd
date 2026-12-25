@@ -54,16 +54,17 @@ func _office() -> void:
 	var game := await _open("game")
 	_check_upright(game, "office")
 	await _shot("office_empty")
+	await _check_page_scroll(game)
 	var inbox := _palette_block(game, 0)
 	var outbox := _palette_block(game, 1)
-	var landing := game._program_list.get_global_rect().get_center()
+	var landing := game._program_list.get_global_rect().position + Vector2(130, 110)
 	await _touch_drag(_middle(inbox), landing)
 	_check(game._program.size() == 1, "a finger drags INBOX into the program")
 	await _touch_drag(_middle(outbox), landing + Vector2(0, 60), "office_dragging")
 	_check(game._program.size() == 2 and game._program.instructions[1].op == InstructionDef.Op.OUTBOX, "and OUTBOX below it")
 	await _touch_drag(_middle(game._program_list._blocks[1]), _middle(game._program_list._blocks[0]) - Vector2(0, 20))
 	_check(game._program.instructions[0].op == InstructionDef.Op.OUTBOX, "a finger reorders lines")
-	await _touch_drag(_middle(game._program_list._blocks[0]), game._room.get_global_rect().get_center())
+	await _touch_drag(_middle(game._program_list._blocks[0]), Vector2(200, 20))
 	_check(game._program.size() == 1, "dragging a line out deletes it")
 
 	# Every level: the palette and floor must fit, and blocks stay finger-sized.
@@ -84,10 +85,15 @@ func _office() -> void:
 	game._program_list.rebuild()
 	await _frames(3)
 	await _shot("office_full")
+	_show_code(game, false)
+	await _shot("office_full_top")
+	_show_code(game, true)
+	await _frames(2)
 	_check_program_width(game, "office")
 	await _check_palette_swipe(game)
 	await _check_edge_scroll(game)
 
+	_show_code(game, false)
 	game._briefing.set_collapsed(false)
 	await _frames(3)
 	_check_upright(game, "with the problem open")
@@ -107,6 +113,9 @@ func _office() -> void:
 	await _resize(SIDEWAYS)
 	_check_sideways(game, "office")
 	await _shot("office_sideways")
+	_show_code(game, true)
+	await _frames(2)
+	await _shot("office_sideways_code")
 	await _resize(DESKTOP)
 	_check(not PhoneLayout.active and game._palette.position.y == game._room.position.y, "a large window goes back to columns")
 	await _shot("office_desktop")
@@ -121,7 +130,9 @@ func _mode(mode: String) -> void:
 	await _shot(mode + "_start")
 	if mode == "snake":
 		var count := game._program.size()
-		await _touch_drag(_middle(_palette_block(game, 0)), game._program_list.get_global_rect().get_center())
+		_show_code(game, true)
+		await _frames(2)
+		await _touch_drag(_middle(_palette_block(game, 0)), game._program_list.get_global_rect().position + Vector2(130, 110))
 		_check(game._program.size() == count + 1, "a finger adds a snake block")
 		for i in game._levels.size():
 			game._select_level(i)
@@ -137,6 +148,8 @@ func _mode(mode: String) -> void:
 		await _frames(3)
 		_check_program_width(game, mode)
 		await _shot("snake_full")
+		_show_code(game, false)
+		await _shot("snake_full_top")
 		# KEY PRESS then WAIT, looping: a swipe must land in tile [0].
 		game._program.instructions.clear()
 		for op: InstructionDef.Op in [InstructionDef.Op.KEY_PRESS, InstructionDef.Op.TICK, InstructionDef.Op.JUMP]:
@@ -145,6 +158,7 @@ func _mode(mode: String) -> void:
 		game._program.instructions[2].jump_target_id = game._program.instructions[0].id
 		game._on_program_changed()
 		game._program_list.rebuild()
+		await _frames(2)
 		await _tap(_middle(game._control_bar._play_button))
 		await _frames(20)
 		_check(game._running, "tapping RUN starts the snake program")
@@ -152,6 +166,7 @@ func _mode(mode: String) -> void:
 		await _touch_drag(board, board + Vector2(0, 40))
 		await _frames(10)
 		_check(SnakeKey.direction_for((game._vm as SnakeVM).memory[0]) == InstructionDef.Direction.DOWN, "swiping down on the board records a down arrow in [0]")
+		_check(game._page.offset == 0.0, "and does not scroll the page")
 		game._reset_run()
 	else:
 		_check_program_width(game, mode)
@@ -164,11 +179,15 @@ func _mode(mode: String) -> void:
 		await _touch_drag(canvas.global_position + canvas._cell_rect(Vector2i(2, 2)).get_center(), canvas.global_position + canvas._cell_rect(Vector2i(12, 9)).get_center())
 		await _frames(3)
 		_check(canvas._state.drawing.color_at(Vector2i(12, 9)) != "", "a finger draws a line")
+		_check(game._page.offset == 0.0, "and drawing does not scroll the page")
 		_check(canvas._tile_edge() >= 32.0, "colors are easy to tap (%d)" % int(canvas._tile_edge()))
 		await _shot("pixel_drawn")
 	await _resize(SIDEWAYS)
 	_check_sideways(game, mode)
+	_show_code(game, false)
 	await _shot(mode + "_sideways")
+	if mode == "pixel":
+		_check((game as PixelGame)._canvas().board_rect().size.x >= 130.0, "the canvas is usable sideways")
 	await _resize(UPRIGHT)
 	game.free()
 
@@ -184,11 +203,17 @@ func _check_upright(game: Game, what: String) -> void:
 	_check_inside(game, what)
 
 func _check_sideways(game: Game, what: String) -> void:
-	_check(game._room.get_global_rect().end.x <= game._palette.global_position.x, what + ": sideways puts code on the right")
+	_check(game._room.get_global_rect().end.x <= game._control_bar.global_position.x, what + ": sideways puts the controls beside the stage")
 	_check_inside(game, what + " sideways")
 
 func _check_inside(game: Game, what: String) -> void:
-	var screen := root.get_visible_rect().grow(0.5)
+	# The page scrolls up and down, so only the sides are fixed.
+	var screen := root.get_visible_rect().grow(0.5).grow_individual(0, 5000, 0, 5000)
+	var height := root.get_visible_rect().size.y
+	var first := maxf(game._control_bar.get_global_rect().end.y, game._room.get_global_rect().end.y) - game._room.global_position.y
+	if game._briefing.is_collapsed():
+		_check(first < height and first > height * 0.8, "%s: output and controls nearly fill the screen (%d of %d)" % [what, int(first), int(height)])
+	_check(game._program_list.size.y > height * 0.85 and game._program_list.size.y < height, "%s: the code nearly fills the screen (%d)" % [what, int(game._program_list.size.y)])
 	for panel: Control in [game._room, game._control_bar, game._palette, game._program_list, game._briefing, game._control_bar._settings_button]:
 		if not screen.encloses(panel.get_global_rect()):
 			_check(false, "%s: %s is on screen %s" % [what, panel.get_class(), panel.get_global_rect()])
@@ -233,7 +258,9 @@ func _check_edge_scroll(game: Game) -> void:
 	await _frames(2)
 	var from := _middle(_palette_block(game, 0))
 	var bottom := Vector2(list.get_global_rect().get_center().x, list.get_global_rect().end.y - 20.0)
+	# Straight down would scroll; resting first picks the block up.
 	_send_touch(from, true)
+	await create_timer(0.3).timeout
 	await _slide(from, bottom)
 	await create_timer(0.5).timeout
 	_check(list._scroll.scroll_vertical > 40, "holding a block at the bottom scrolls the program")
@@ -241,6 +268,37 @@ func _check_edge_scroll(game: Game) -> void:
 	_send_touch(bottom, false)
 	await _frames(3)
 	_check(game._program.size() == count + 1, "and it can still be dropped")
+
+## Jump the page to the code or back to the stage.
+func _show_code(game: Game, code: bool) -> void:
+	game._page.stop()
+	game._page.offset = game._page.max_offset() if code else 0.0
+	game._layout_panels(root.get_visible_rect().size)
+
+func _check_page_scroll(game: Game) -> void:
+	_check(game._page.offset == 0.0, "the page starts at the output")
+	await _touch_drag(Vector2(200, 600), Vector2(200, 100))
+	await create_timer(1.0).timeout
+	_check(is_equal_approx(game._page.offset, game._page.max_offset()), "a swipe up brings the code on screen")
+	_check(root.get_visible_rect().grow(0.5).encloses(game._program_list.get_global_rect()), "all of the program panel is visible")
+	await _shot("office_code_empty")
+	await _touch_drag(game._program_list.global_position + Vector2(150, 100), game._program_list.global_position + Vector2(150, 640))
+	await create_timer(1.0).timeout
+	_check(game._page.offset < 1.0, "a swipe down returns to the output")
+	# Pause before lifting, so there is no momentum to carry the page on.
+	_send_touch(Vector2(200, 300), true)
+	await _slide(Vector2(200, 300), Vector2(200, 230))
+	await create_timer(0.15).timeout
+	_check(game._page.offset > 50.0, "the page follows the finger")
+	_send_touch(Vector2(200, 230), false)
+	await create_timer(1.0).timeout
+	_check(game._page.offset < 1.0, "stopping just short of the top settles on it")
+	# A swipe that starts on a button must scroll, not press it.
+	var run := _middle(game._control_bar._settings_button)
+	await _touch_drag(run, run - Vector2(0, 200))
+	_check(game._page.offset > 100.0 and (game._settings_overlay == null or not game._settings_overlay.visible), "swiping from a button scrolls without pressing it")
+	_show_code(game, true)
+	await _frames(2)
 
 # --- Fingers ------------------------------------------------------------------
 
