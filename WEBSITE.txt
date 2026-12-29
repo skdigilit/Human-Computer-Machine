@@ -1,0 +1,2 @@
+Play Human Computer Machine in your browser:
+https://skdigilit.github.io/Human-Computer-Machine/

@@ -403,6 +403,11 @@ func _slide(from: Vector2, to: Vector2) -> void:
 		drag.position = _to_window(from.lerp(to, float(i) / STEPS))
 		drag.relative = _to_window((to - from) / STEPS)
 		Input.parse_input_event(drag)
+		# Phone browsers also report the finger as a mouse with no button down.
+		var ghost := InputEventMouseMotion.new()
+		ghost.position = drag.position
+		ghost.global_position = drag.position
+		Input.parse_input_event(ghost)
 		await _frames(1)
 
 func _tap(point: Vector2) -> void:

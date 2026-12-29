@@ -52,6 +52,8 @@ var _listening: bool = false
 var _accepts_clicks: bool = false
 var _strokes_enabled: bool = false
 var _stroke_active: bool = false
+## True while a finger is on the canvas.
+var _finger_down: bool = false
 var _drag_key_held: bool = false
 ## True while the mouse is painting because of a held key.
 var _key_stroke_active: bool = false
@@ -161,11 +163,16 @@ func _gui_input(event: InputEvent) -> void:
 		if button.button_index != MOUSE_BUTTON_LEFT:
 			return
 		accept_event()
+		_finger_down = button.pressed and _is_finger(event)
 		if button.pressed:
 			_press(button.position)
 		else:
 			_stroke_active = false
 	elif event is InputEventMouseMotion:
+		# Phone browsers report a finger twice: as a touch, and as a mouse with no
+		# button down. Listening to that mouse would end the finger's stroke.
+		if _finger_down and not _is_finger(event):
+			return
 		var cell := _cell_at((event as InputEventMouseMotion).position)
 		var previous_cell := _hover_cell
 		_set_hover_cell(cell)
