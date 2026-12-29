@@ -17,12 +17,15 @@ var jump_target_id: int = -1
 ## Extra parameter (choice index or stepper value); see InstructionDef.ParamKind.
 ## Independent of `address` / `jump_target_id` so a jump can also carry one.
 var param: int = 0
+## Second number of a STEPPER_XY parameter: the GRID block's Y size.
+var param_y: int = 0
 
 func _init(p_op: InstructionDef.Op) -> void:
 	id = _next_id
 	_next_id += 1
 	op = p_op
 	param = InstructionDef.default_param_for(op)
+	param_y = param
 
 ## True when this opcode needs a memory tile operand.
 func uses_address() -> bool:
@@ -36,11 +39,17 @@ func is_jump() -> bool:
 func has_param() -> bool:
 	return InstructionDef.param_kind_for(op) != InstructionDef.ParamKind.NONE
 
+## True when this opcode carries an X and a Y number.
+func has_param_y() -> bool:
+	return InstructionDef.param_kind_for(op) == InstructionDef.ParamKind.STEPPER_XY
+
 ## Human readable form, handy for debugging and headless tests.
 func to_text() -> String:
 	var text := InstructionDef.label_for(op)
 	if has_param():
 		text += " [" + InstructionDef.param_text_for(op, param) + "]"
+	if has_param_y():
+		text += " [" + InstructionDef.param_text_for(op, param_y) + "]"
 	if uses_address():
 		text += " [" + str(address) + "]"
 	elif is_jump():

@@ -45,12 +45,15 @@ func clear() -> void:
 func to_data() -> Array:
 	var data: Array = []
 	for instruction in instructions:
-		data.append({
+		var line := {
 			"op": int(instruction.op),
 			"address": instruction.address,
 			"jump_target": index_of_id(instruction.jump_target_id),
 			"param": instruction.param,
-		})
+		}
+		if instruction.has_param_y():
+			line["param_y"] = instruction.param_y
+		data.append(line)
 	return data
 
 ## Recreate a program previously produced by to_data().
@@ -64,6 +67,8 @@ static func from_data(data: Array) -> Program:
 		instruction.address = int(value.get("address", 0))
 		# Older saves have no param; keep the opcode's default in that case.
 		instruction.param = int(value.get("param", instruction.param))
+		# Grids saved before X and Y were separate are square.
+		instruction.param_y = int(value.get("param_y", instruction.param))
 		loaded.add(instruction)
 		jump_targets.append(int(value.get("jump_target", -1)))
 

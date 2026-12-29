@@ -74,7 +74,7 @@ static var _click_pickup_started_ms: int = 0
 var _memory_size: int = 0
 var _operand_button: Button = null
 var _target_button: JumpTargetHandle = null
-var _param_chip: Control = null  ## ChoiceChip or StepperChip, when the op has a param.
+var _param_chip: Control = null  ## ChoiceChip, StepperChip or GridSizeChip, when the op has a param.
 var _label: Label = null
 var _runtime_value_label: Label = null
 var _wait_calculation_label: Label = null
@@ -264,6 +264,10 @@ func _build_param_chip(row: HBoxContainer) -> void:
 				_refresh_wait_calculation()
 				instruction_changed.emit())
 			_param_chip = stepper
+		InstructionDef.ParamKind.STEPPER_XY:
+			var grid_size := GridSizeChip.new(instruction)
+			grid_size.value_changed.connect(func() -> void: instruction_changed.emit())
+			_param_chip = grid_size
 	if _param_chip:
 		row.add_child(_param_chip)
 

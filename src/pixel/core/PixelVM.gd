@@ -9,11 +9,14 @@ var state: PixelEditorState
 var _saved_drawing: PixelDrawing = null
 ## Why the current file could not be read, or "" when it is fine.
 var _saved_error: String = ""
+## Makes the picture a new drawing starts with, given the grid size.
+var _make_new_drawing: Callable
 
-func _init(level: Level, program: Program, saved_drawing: PixelDrawing = null, saved_error: String = "") -> void:
+func _init(level: Level, program: Program, saved_drawing: PixelDrawing = null, saved_error: String = "", make_new_drawing: Callable = PixelDrawing.new) -> void:
 	super(level, program)
 	_saved_drawing = saved_drawing
 	_saved_error = saved_error
+	_make_new_drawing = make_new_drawing
 
 func reset() -> void:
 	super.reset()
@@ -32,7 +35,7 @@ func step() -> StepAction:
 
 	match inst.op:
 		InstructionDef.Op.GRID:
-			_exec_grid(action, inst.param)
+			_exec_grid(action, Vector2i(inst.param, inst.param_y))
 		InstructionDef.Op.ADD_COLOR:
 			_exec_add_color(action, inst.param)
 		InstructionDef.Op.READ_MOUSE:
@@ -65,17 +68,17 @@ func complete_loop(click: PixelClick) -> void:
 
 ## Make the grid, bringing the saved picture back. A picture too big for the
 ## new grid is never cropped: a fresh file is started and the old one stays.
-func _exec_grid(action: PixelStepAction, size: int) -> void:
+func _exec_grid(action: PixelStepAction, size: Vector2i) -> void:
 	if not _saved_error.is_empty():
 		_finish(action, false, _saved_error)
 		return
 	var existing := state.drawing if state.drawing != null else _saved_drawing
 	if existing == null:
-		state.drawing = PixelDrawing.new(size)
+		state.drawing = _make_new_drawing.call(size)
 	elif existing.fits_in(size):
 		state.drawing = existing.resized(size)
 	else:
-		state.drawing = PixelDrawing.new(size)
+		state.drawing = _make_new_drawing.call(size)
 		action.new_file_requested = true
 		action.hint = "The old drawing is too big for this grid, so here is a new one. The old file is safe."
 

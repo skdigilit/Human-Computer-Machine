@@ -63,6 +63,7 @@ enum ParamKind {
 	NONE,    ## No extra parameter.
 	CHOICE,  ## An index into choices_for(op); picked from an icon menu.
 	STEPPER, ## A number nudged with -/+ buttons (see stepper_range_for).
+	STEPPER_XY, ## Two such numbers: X in Instruction.param, Y in Instruction.param_y.
 }
 
 ## Snake "jump if" conditions, in menu order. Values are the Instruction.param
@@ -82,7 +83,7 @@ enum Direction { LEFT, UP, RIGHT, DOWN }
 ## for IF_CLICK, in menu order).
 enum ClickTarget { PALETTE, GRID }
 
-## Grid sizes the GRID block steps through, in cells per side.
+## Grid sizes the GRID block steps through, for X and Y alike, in cells.
 const GRID_STEPPER_STEP := 4
 const GRID_STEPPER_DEFAULT := 16
 
@@ -297,7 +298,7 @@ static func tooltip_for(op: Op) -> String:
 		Op.BOOM:
 			return "boom\nPlay a low crash sound."
 		Op.GRID:
-			return "grid [size]\nMake a grid of cells to draw on. If there is a saved drawing, it comes back.\nUse - and + to change the size."
+			return "grid [X] [Y]\nMake a grid of cells to draw on. If there is a saved drawing, it comes back.\nX is how many cells go across, Y is how many go down. Use - and + to change them."
 		Op.ADD_COLOR:
 			return "add color [color]\nPut a color in the next free slot of the palette memory.\nClick the color to choose another one."
 		Op.IF_CLICK:
@@ -338,8 +339,10 @@ static func opens_brace(op: Op) -> bool:
 ## What kind of extra parameter (if any) this opcode carries.
 static func param_kind_for(op: Op) -> ParamKind:
 	match op:
-		Op.TICK, Op.WRITE, Op.GRID:
+		Op.TICK, Op.WRITE:
 			return ParamKind.STEPPER
+		Op.GRID:
+			return ParamKind.STEPPER_XY
 		Op.JUMP_IF, Op.IF, Op.FACE, Op.IF_CLICK, Op.ADD_COLOR:
 			return ParamKind.CHOICE
 	return ParamKind.NONE
@@ -405,9 +408,7 @@ static func default_param_for(op: Op) -> int:
 ## Human-readable form of a parameter, used for stepper chips and debug text.
 static func param_text_for(op: Op, param: int) -> String:
 	match param_kind_for(op):
-		ParamKind.STEPPER:
-			if op == Op.GRID:
-				return "%dx%d" % [param, param]
+		ParamKind.STEPPER, ParamKind.STEPPER_XY:
 			return "%.1fs" % (param / 10.0) if op == Op.TICK else str(param)
 		ParamKind.CHOICE:
 			var choices := choices_for(op)

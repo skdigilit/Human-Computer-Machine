@@ -18,6 +18,9 @@ const PHONE_MENU_SPACING := 18
 ## no power-up never offers "on power-up". Set by the game per level.
 static var enabled_choice_tags: Array[String] = []
 
+## Colors the current level offers; empty offers them all. Set by the game per level.
+static var offered_colors: Array[int] = []
+
 var instruction: Instruction
 var _choices: Array[Dictionary] = []
 var _menu: PopupMenu
@@ -73,7 +76,7 @@ func _rebuild_menu() -> void:
 		_menu.add_theme_constant_override("v_separation", PHONE_MENU_SPACING)
 	for i in _choices.size():
 		var choice := _choices[i]
-		if not _is_offered(choice):
+		if not _is_offered(choice) or not _is_color_offered(i):
 			continue
 		_menu.add_icon_item(_choice_texture(choice, MENU_ICON_TINT), String(choice["label"]), i)
 
@@ -88,6 +91,9 @@ static func _is_offered(choice: Dictionary) -> bool:
 	if not choice.has(InstructionDef.CHOICE_TAG):
 		return true
 	return enabled_choice_tags.has(String(choice[InstructionDef.CHOICE_TAG]))
+
+func _is_color_offered(index: int) -> bool:
+	return instruction.op != InstructionDef.Op.ADD_COLOR or offered_colors.is_empty() or offered_colors.has(index)
 
 ## The menu is rebuilt on open so it always matches the current level's tags.
 func _open_menu() -> void:

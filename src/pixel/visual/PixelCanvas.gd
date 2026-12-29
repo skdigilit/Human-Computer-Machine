@@ -245,17 +245,19 @@ func _palette_tile_rect(slot: int) -> Rect2:
 	var offset := Vector2(float(slot % PALETTE_COLUMNS) * _tile_edge(), float(slot / PALETTE_COLUMNS) * row_height)
 	return Rect2(first.position + offset, first.size)
 
-## The largest square that fits between the memory row and the file bar, scaled
-## by the zoom.
+## The largest board that fits between the memory row and the file bar, scaled by
+## the zoom. Cells are always square, so the board has the shape of the grid.
 func board_rect() -> Rect2:
 	var margin := _margin()
 	var top := _hud_height() + margin
 	var available := Vector2(size.x - margin * 2.0, size.y - top - margin * 2.0 - PixelFileBar.bar_height())
-	var edge := maxf(1.0, minf(available.x, available.y) * _zoom)
-	return Rect2((size.x - edge) * 0.5, top + (available.y - edge) * 0.5, edge, edge)
+	var cells := Vector2(_state.drawing.size) if _has_drawing() else Vector2.ONE
+	var cell_edge := maxf(1.0 / maxf(cells.x, cells.y), minf(available.x / cells.x, available.y / cells.y) * _zoom)
+	var board := cells * cell_edge
+	return Rect2(Vector2((size.x - board.x) * 0.5, top + (available.y - board.y) * 0.5), board)
 
 func _cell_size() -> float:
-	return board_rect().size.x / float(_state.drawing.size) if _has_drawing() else 1.0
+	return board_rect().size.x / float(_state.drawing.size.x) if _has_drawing() else 1.0
 
 func _cell_at(point: Vector2) -> Vector2i:
 	if not _has_drawing():
@@ -357,8 +359,8 @@ func _draw_board() -> void:
 	var board := board_rect()
 	var drawing := _state.drawing
 	draw_rect(board, Color.html(EMPTY_CELL_COLOR))
-	for y in drawing.size:
-		for x in drawing.size:
+	for y in drawing.size.y:
+		for x in drawing.size.x:
 			var cell := Vector2i(x, y)
 			var hex := drawing.color_at(cell)
 			if hex != PixelColors.EMPTY:
@@ -366,9 +368,11 @@ func _draw_board() -> void:
 	var edge := _cell_size()
 	if edge >= MIN_CELL_FOR_LINES:
 		var line := Color(Color.html(VisualTheme.INK), GRID_LINE_ALPHA)
-		for i in range(1, drawing.size):
-			var offset := float(i) * edge
+		for column in range(1, drawing.size.x):
+			var offset := float(column) * edge
 			draw_line(board.position + Vector2(offset, 0.0), board.position + Vector2(offset, board.size.y), line, 1.0)
+		for row in range(1, drawing.size.y):
+			var offset := float(row) * edge
 			draw_line(board.position + Vector2(0.0, offset), board.position + Vector2(board.size.x, offset), line, 1.0)
 	if _accepts_clicks and drawing.contains(_hover_cell):
 		draw_rect(_cell_rect(_hover_cell), Color.html(VisualTheme.SKY), false, VisualTheme.scaled(3.0, 1.0, 8.0))

@@ -1,7 +1,8 @@
 class_name Worker
 extends Control
 
-## A hatless, square warehouse helper inspired by Wilmot's modular objects.
+## The warehouse helper. It looks like the drawing from the "Character"
+## pixel lesson (see CharacterDrawing).
 ##
 ## Movement itself is driven by the RoomView via tweens on `position`; this node
 ## only owns how the worker looks and where a carried box should sit.
@@ -14,8 +15,24 @@ func _init() -> void:
 	size = VisualTheme.WORKER_SIZE
 	pivot_offset = VisualTheme.WORKER_SIZE * 0.5
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_make_picture())
 
-func _draw() -> void:
+## The drawing, as large as fits. It rests on the bottom edge, so a carried box
+## touches it whatever the grid's shape. Being its own node keeps the sharp
+## pixel filter away from the number on that box.
+func _make_picture() -> TextureRect:
+	var picture := TextureRect.new()
+	picture.texture = CharacterDrawing.texture()
+	picture.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var grid := picture.texture.get_size()
+	picture.size = grid * minf(size.x / grid.x, size.y / grid.y)
+	picture.position = Vector2((size.x - picture.size.x) * 0.5, size.y - picture.size.y)
+	return picture
+
+## The original line-drawn face, no longer used; see CharacterDrawing.
+func _draw_line_face() -> void:
 	var w := size.x
 	var h := size.y
 	var body_rect := Rect2(2, 2, w - 4, h - 4)

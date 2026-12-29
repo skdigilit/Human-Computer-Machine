@@ -4,7 +4,7 @@ extends HBoxContainer
 ## The "[-] 0.5s [+]" operand on a block. Nudges Instruction.param within the
 ## opcode's stepper range (InstructionDef.stepper_range_for) and shows the
 ## value through InstructionDef.param_text_for, so the chip never needs to know
-## what unit the number is in.
+## what unit the number is in. GRID uses two, so the property is named.
 
 signal value_changed()
 
@@ -12,15 +12,19 @@ const PHONE_VALUE_WIDTH := 24.0
 const CHIP_FILL := "#F3ECD8"
 const CHIP_BORDER := "#B9AE8C"
 const CHIP_TEXT := "#3A3526"
+const VALUE_TEXT := "#FBF7EE"
 
 var instruction: Instruction
+## The Instruction property this chip changes: `param` or `param_y`.
+var _property: StringName
 var _range: Vector3i
 var _minus: Button
 var _plus: Button
 var _value: Label
 
-func _init(p_instruction: Instruction) -> void:
+func _init(p_instruction: Instruction, p_property: StringName = &"param") -> void:
 	instruction = p_instruction
+	_property = p_property
 	_range = InstructionDef.stepper_range_for(instruction.op)
 	mouse_filter = Control.MOUSE_FILTER_PASS
 	_minus = _make_step_button("-", -1)
@@ -29,7 +33,7 @@ func _init(p_instruction: Instruction) -> void:
 	_value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_value.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_value.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_value.add_theme_color_override("font_color", Color.html("#FBF7EE"))
+	_value.add_theme_color_override("font_color", Color.html(VALUE_TEXT))
 	VisualTheme.apply_ui_font(_value)
 	add_child(_value)
 	_plus = _make_step_button("+", 1)
@@ -62,16 +66,19 @@ func apply_ui_scale() -> void:
 		add_theme_constant_override("separation", 1)
 		_value.custom_minimum_size.x = PHONE_VALUE_WIDTH
 
+func _current() -> int:
+	return int(instruction.get(_property))
+
 ## Show the current value in the opcode's own units.
 func refresh() -> void:
-	_value.text = InstructionDef.param_text_for(instruction.op, instruction.param)
-	_minus.disabled = instruction.param <= _range.x
-	_plus.disabled = instruction.param >= _range.y
+	_value.text = InstructionDef.param_text_for(instruction.op, _current())
+	_minus.disabled = _current() <= _range.x
+	_plus.disabled = _current() >= _range.y
 
 func _nudge(direction: int) -> void:
-	var next := clampi(instruction.param + direction * _range.z, _range.x, _range.y)
-	if next == instruction.param:
+	var next := clampi(_current() + direction * _range.z, _range.x, _range.y)
+	if next == _current():
 		return
-	instruction.param = next
+	instruction.set(_property, next)
 	refresh()
 	value_changed.emit()

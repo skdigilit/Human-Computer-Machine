@@ -46,6 +46,7 @@ func _open(mode: String) -> Game:
 	if game is PixelGame:
 		(game as PixelGame)._drawings_folder = _root_dir.path_join("drawings")
 		(game as PixelGame)._drawings_state_path = _root_dir.path_join("state.json")
+		CharacterDrawing.state_path = _root_dir.path_join("character_state.json")
 	root.add_child(game)
 	await _frames(5)
 	return game

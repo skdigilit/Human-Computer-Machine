@@ -20,7 +20,6 @@ var _hint_showing: bool = false
 func _ready() -> void:
 	if _drawings_folder.is_empty():
 		_drawings_folder = PixelDrawingFolder.choose()
-	_store = PixelDrawingStore.new(_drawings_folder, _drawings_state_path)
 	super()
 	# The editor always runs at full speed; the slider zooms the grid instead.
 	_delay = 0.0
@@ -46,9 +45,24 @@ func _create_stage() -> StageView:
 func _load_levels() -> Array[Level]:
 	return PixelLevelLibrary.all_levels()
 
+## Each lesson keeps its own open drawing, so switch files before the reset that
+## shows it, and offer only this lesson's colors before the blocks are built.
+func _start_fresh() -> void:
+	_store = _open_store()
+	ChoiceChip.offered_colors = _pixel_level().offered_colors
+	super()
+
+func _pixel_level() -> PixelLevel:
+	return _level as PixelLevel
+
+func _open_store() -> PixelDrawingStore:
+	if _pixel_level().draws_character:
+		return PixelDrawingStore.new(_drawings_folder, CharacterDrawing.state_path, CharacterDrawing.FILE_NAME)
+	return PixelDrawingStore.new(_drawings_folder, _drawings_state_path)
+
 func _create_vm() -> VM:
 	var saved := _store.load_current()
-	return PixelVM.new(_level, _program, saved.drawing, saved.error)
+	return PixelVM.new(_level, _program, saved.drawing, saved.error, _pixel_level().make_new_drawing)
 
 func _level_index_setting_key() -> String:
 	return HCMSettingsScript.PIXEL_LEVEL_INDEX
@@ -120,9 +134,19 @@ func _reset_run() -> void:
 	_canvas().set_visible_memory(_program_uses([InstructionDef.Op.READ_MOUSE]), _program_uses([InstructionDef.Op.PICK_COLOR, InstructionDef.Op.PAINT]))
 	_refresh_file_name()
 	var saved := _store.load_current()
-	_canvas().show_preview(saved.drawing)
+	var preview := saved.drawing
+	if preview == null and saved.error.is_empty() and _pixel_level().draws_character:
+		preview = _pixel_level().make_new_drawing(_program_grid_size())
+	_canvas().show_preview(preview)
 	if not saved.error.is_empty():
 		_control_bar.set_status(saved.error)
+
+## The size the program's first GRID block will make.
+func _program_grid_size() -> Vector2i:
+	for instruction in _program.instructions:
+		if instruction.op == InstructionDef.Op.GRID:
+			return Vector2i(instruction.param, instruction.param_y)
+	return CharacterDrawing.STARTING_SIZE
 
 func _program_uses(ops: Array[InstructionDef.Op]) -> bool:
 	for instruction in _program.instructions:
@@ -162,10 +186,11 @@ func _on_files_dropped(paths: PackedStringArray) -> void:
 
 ## Set the program's GRID blocks to the opened picture's size, so the code and
 ## the picture agree and running it does not start a different grid.
-func _match_grid_blocks(grid_size: int) -> void:
+func _match_grid_blocks(grid_size: Vector2i) -> void:
 	for instruction in _program.instructions:
 		if instruction.op == InstructionDef.Op.GRID:
-			instruction.param = grid_size
+			instruction.param = grid_size.x
+			instruction.param_y = grid_size.y
 	_program_list.rebuild()
 	_save_current_level()
 

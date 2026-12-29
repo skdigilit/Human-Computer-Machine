@@ -12,18 +12,25 @@ const STATE_KEY := "current_file"
 var folder: String
 var current_path: String = ""
 var _state_path: String
+## What fresh files are called; the character lesson uses its own name.
+var _new_name: String
 
-func _init(p_folder: String, p_state_path: String) -> void:
+func _init(p_folder: String, p_state_path: String, p_new_name: String = NEW_NAME) -> void:
 	folder = p_folder
 	_state_path = p_state_path
-	if FileAccess.file_exists(_state_path):
-		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(_state_path))
-		if parsed is Dictionary:
-			current_path = String(parsed.get(STATE_KEY, ""))
+	_new_name = p_new_name
+	current_path = remembered_path(_state_path)
 	if current_path.is_empty():
 		start_new()
 	elif not PixelDrawingFolder.is_same(current_path.get_base_dir(), folder):
 		_bring_into_folder()
+
+## The open drawing's path as stored in a state file, or "" when there is none.
+static func remembered_path(state_path: String) -> String:
+	if not FileAccess.file_exists(state_path):
+		return ""
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(state_path))
+	return String(parsed.get(STATE_KEY, "")) if parsed is Dictionary else ""
 
 ## The open drawing was last kept in another folder: an older version saved in
 ## Documents, or the game's folder has been moved. Carry on with it in `folder`.
@@ -56,7 +63,7 @@ func has_file() -> bool:
 func load_current() -> SaksmFile.ReadResult:
 	if not has_file():
 		return SaksmFile.ReadResult.new()
-	var result := _read(current_path)
+	var result := read_file(current_path)
 	if not result.error.is_empty():
 		result.error = "%s has a mistake. %s" % [current_name(), result.error]
 	return result
@@ -76,7 +83,7 @@ func save(drawing: PixelDrawing, palette: Array[int]) -> String:
 
 ## Switch to a fresh file name; the file itself appears on the first SAVE.
 func start_new() -> void:
-	_set_current(_unused_path(NEW_NAME))
+	_set_current(_unused_path(_new_name))
 
 ## Open a dropped file. One from elsewhere is copied into our folder first, so
 ## drawing on it never changes the original. Returns "" or a message to show.
@@ -84,7 +91,7 @@ func open_dropped(dropped_path: String) -> String:
 	var path := PixelDrawingFolder.normalized(dropped_path)
 	if path.get_extension().to_lower() != SaksmFile.EXTENSION:
 		return "Only .%s drawings can be dropped here." % SaksmFile.EXTENSION
-	var result := _read(path)
+	var result := read_file(path)
 	if not result.error.is_empty():
 		return "%s can't be opened. %s" % [path.get_file(), result.error]
 	if PixelDrawingFolder.is_same(path.get_base_dir(), folder):
@@ -97,7 +104,7 @@ func open_dropped(dropped_path: String) -> String:
 	_set_current(copy_path)
 	return ""
 
-func _read(path: String) -> SaksmFile.ReadResult:
+static func read_file(path: String) -> SaksmFile.ReadResult:
 	var file := FileAccess.open(path, FileAccess.READ)
 	if file == null:
 		var result := SaksmFile.ReadResult.new()

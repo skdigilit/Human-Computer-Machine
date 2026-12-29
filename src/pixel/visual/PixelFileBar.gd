@@ -13,6 +13,9 @@ signal download_requested()
 const BAR_HEIGHT := 48.0
 const PHONE_BAR_HEIGHT := 40.0
 const ICON_WIDTH := 24
+const NAME_FONT_SIZE := 20
+## Small enough for a name like "character 2.saksm" between the buttons.
+const PHONE_NAME_FONT_SIZE := 15
 const BUTTON_FILL := "#2A312D"
 const BUTTON_BORDER := "#59655B"
 const BUTTON_HOVER_FILL := "#3C463F"
@@ -44,7 +47,7 @@ func set_file_name(file_name: String) -> void:
 
 func apply_ui_scale() -> void:
 	add_theme_constant_override("separation", VisualTheme.scaled_int(12, 4, 40))
-	VisualTheme.apply_font_size(_name_label, 20)
+	VisualTheme.apply_font_size(_name_label, PHONE_NAME_FONT_SIZE if PhoneLayout.active else NAME_FONT_SIZE)
 	for button in _buttons:
 		button.custom_minimum_size = Vector2.ONE * bar_height()
 		button.add_theme_constant_override("icon_max_width", VisualTheme.scaled_int(ICON_WIDTH, 14, 56))
