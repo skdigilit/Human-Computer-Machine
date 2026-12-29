@@ -11,7 +11,8 @@ signal click_ready(click: PixelClick)
 ## The player clicked while the program was not listening.
 signal clicked_while_stopped()
 
-## Holding this key makes a mouse drag paint every cell it crosses.
+## Holding this key, or Shift, makes a mouse drag paint every cell it crosses.
+## Shift is there for laptops: macOS ignores the trackpad while a letter is held.
 const DRAG_PAINT_KEY := KEY_D
 const MARGIN := 24.0
 const PHONE_MARGIN := 6.0
@@ -50,6 +51,7 @@ var _listening: bool = false
 var _accepts_clicks: bool = false
 var _strokes_enabled: bool = false
 var _stroke_active: bool = false
+var _drag_key_held: bool = false
 var _last_cell: Vector2i = Vector2i.ZERO
 var _hover_cell: Vector2i = Vector2i(-1, -1)
 
@@ -64,6 +66,9 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_RESIZED:
 		_layout_file_bar()
 		queue_redraw()
+	elif what == NOTIFICATION_WM_WINDOW_FOCUS_OUT or what == NOTIFICATION_APPLICATION_FOCUS_OUT:
+		# The release would go to another window.
+		_drag_key_held = false
 
 # --- StageView ----------------------------------------------------------------
 
@@ -137,6 +142,14 @@ func is_listening() -> bool:
 
 # --- Mouse --------------------------------------------------------------------
 
+## Follow the drag key here instead of asking Input, which misses it when a web
+## page gets the keyboard mid-press (only repeats arrive) or when the keyboard
+## types another alphabet (only the key's place on the keyboard is known).
+func _input(event: InputEvent) -> void:
+	var key := event as InputEventKey
+	if key != null and (key.keycode == DRAG_PAINT_KEY or key.physical_keycode == DRAG_PAINT_KEY):
+		_drag_key_held = key.pressed
+
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton:
 		var button := event as InputEventMouseButton
@@ -155,16 +168,16 @@ func _gui_input(event: InputEvent) -> void:
 		if not (event as InputEventMouseMotion).button_mask & MOUSE_BUTTON_MASK_LEFT:
 			_stroke_active = false
 		if _stroke_active and _strokes_enabled and _has_drawing() and cell != _last_cell:
-			if _drag_paints(event):
+			if _drag_paints(event as InputEventMouseMotion):
 				_stroke_to(cell)
 			else:
 				# Keep up with the mouse, so pressing the key mid-drag starts here.
 				_last_cell = cell
 
-## A mouse drag only paints while the key is held; a finger always paints,
+## A mouse drag only paints while D or Shift is held; a finger always paints,
 ## because a touch screen has no key. Touches arrive as emulated mouse events.
-func _drag_paints(event: InputEvent) -> bool:
-	return event.device == InputEvent.DEVICE_ID_EMULATION or Input.is_key_pressed(DRAG_PAINT_KEY)
+func _drag_paints(event: InputEventMouseMotion) -> bool:
+	return event.device == InputEvent.DEVICE_ID_EMULATION or _drag_key_held or event.shift_pressed
 
 func _press(point: Vector2) -> void:
 	if not _accepts_clicks:

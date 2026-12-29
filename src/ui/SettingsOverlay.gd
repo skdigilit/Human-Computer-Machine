@@ -17,7 +17,7 @@ const TAB_HELP := "help"
 const KEYBOARD_SHORTCUTS := [
 	{"input": "Space", "action": "Pick up or place the instruction under the pointer."},
 	{"input": "X", "action": "Delete the hovered instruction from the program."},
-	{"input": "Hold D + drag", "action": "In the Pixel Editor, paint every cell the mouse crosses."},
+	{"input": "Hold Shift or D + drag", "action": "In the Pixel Editor, paint every cell the mouse crosses. Use Shift with a trackpad."},
 	{"input": "Shift + H", "action": "Show or hide the hint for the current level."},
 	{"input": "+ / Numpad +", "action": "Increase the interface scale."},
 	{"input": "- / Numpad -", "action": "Decrease the interface scale."},
