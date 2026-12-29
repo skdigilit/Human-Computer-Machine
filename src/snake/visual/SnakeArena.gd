@@ -16,6 +16,7 @@ const BOARD_MARGIN := 24.0
 const MANUAL_WAIT_MINIMUM_SECONDS := 1.0
 const HUD_HEIGHT := 136.0
 const GRID_LINE_ALPHA := 0.08
+const GRID_LINE_WIDTH := 1.0
 const FOOD_COLOR := VisualTheme.CORAL
 const POWER_UP_COLOR := "#F2C94C"
 const SNAKE_COLOR := VisualTheme.PAPER
@@ -59,6 +60,9 @@ func _init() -> void:
 	_wait_bar = WaitBar.new()
 	_wait_bar.progress.connect(_on_wait_progress)
 	add_child(_wait_bar)
+
+func _ready() -> void:
+	ScreenPixels.redraw_with_window(self)
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_RESIZED:
@@ -207,7 +211,7 @@ func _add_hud_slot(row: HBoxContainer, index: int, memory_style: bool, descripti
 	# Tinted like the office floor tiles; no gap between neighbours so the row reads as one grid.
 	frame_style.bg_color = Color(tile_color, TILE_FILL_ALPHA)
 	frame_style.border_color = tile_color
-	frame_style.set_border_width_all(VisualTheme.scaled_int(3, 2, 10))
+	frame_style.set_border_width_all(VisualTheme.scaled_int(3, 3, 10))
 	frame_style.set_content_margin_all(VisualTheme.scaled(TILE_PADDING, 4.0, 20.0))
 	frame.add_theme_stylebox_override("panel", frame_style)
 	frame.tooltip_text = description
@@ -293,8 +297,8 @@ func _draw() -> void:
 		for i in range(1, _state.grid_size):
 			var x := board.position.x + i * edge
 			var y := board.position.y + i * edge
-			draw_line(Vector2(x, board.position.y), Vector2(x, board.end.y), line, 1.0)
-			draw_line(Vector2(board.position.x, y), Vector2(board.end.x, y), line, 1.0)
+			ScreenPixels.draw_vertical_line(self, x, board.position.y, board.end.y, line, GRID_LINE_WIDTH)
+			ScreenPixels.draw_horizontal_line(self, y, board.position.x, board.end.x, line, GRID_LINE_WIDTH)
 
 	if _state.is_inside(_state.food):
 		var food_rect := _cell_rect(_state.food).grow(-edge * 0.08)
@@ -321,7 +325,7 @@ func _draw() -> void:
 	if _state.is_inside(_state.head()) and edge >= 10.0:
 		_draw_heading_arrow(_state.head(), edge, _memory_heading())
 
-	draw_rect(board, Color.html(BOARD_FRAME), false, VisualTheme.scaled(4.0, 2.0, 12.0))
+	draw_rect(board, Color.html(BOARD_FRAME), false, ScreenPixels.visible_width(self, VisualTheme.scaled(4.0, 2.0, 12.0)))
 
 ## The direction slot [0] holds, so the arrow shows what the program has stored
 ## rather than jumping ahead to a MOVE that hasn't executed yet. Falls back to

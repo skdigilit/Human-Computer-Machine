@@ -10,6 +10,8 @@ extends StageView
 
 # --- Layout cells -------------------------------------------------------------
 const CELL := VisualTheme.CELL_SIZE
+## Outline of the decoration tiles and floor cells.
+const OUTLINE_WIDTH := 3.0
 const CHUTE_TOP_ROW := 3
 const MIN_CHUTE_SLOTS := 7
 const WORKER_HOME_CELL := Vector2(6.5, 5.5)
@@ -63,6 +65,9 @@ func _init() -> void:
 	clip_contents = true
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
+func _ready() -> void:
+	ScreenPixels.redraw_with_window(self)
+
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_RESIZED:
 		_update_content_transform()
@@ -75,6 +80,7 @@ func _draw() -> void:
 	if PhoneLayout.active:
 		return
 	draw_set_transform(_content_offset, 0.0, Vector2(_content_scale, _content_scale))
+	var outline := ScreenPixels.visible_width(self, OUTLINE_WIDTH, _content_scale)
 
 	# Warehouse decoration is assembled only from full grid cells.
 	var tile_colors := [
@@ -86,9 +92,9 @@ func _draw() -> void:
 	for i in 7:
 		var tile_rect := Rect2(Vector2((4 + i) * CELL, 1 * CELL), Vector2(CELL, CELL))
 		draw_rect(tile_rect, tile_colors[i % tile_colors.size()], true)
-		draw_rect(tile_rect, paper, false, 3.0)
+		draw_rect(tile_rect, paper, false, outline)
 		var inner := tile_rect.grow(-CELL * 0.28)
-		draw_rect(inner, ink, false, 3.0)
+		draw_rect(inner, ink, false, outline)
 
 	# A final row of alternating cells grounds the play area.
 	var floor_row := _bottom_decoration_row()
@@ -96,7 +102,7 @@ func _draw() -> void:
 		var floor_cell := Rect2(Vector2(column * CELL, floor_row * CELL), Vector2(CELL, CELL))
 		if column % 2 == 0:
 			draw_rect(floor_cell, paper, true)
-		draw_rect(floor_cell, paper, false, 3.0)
+		draw_rect(floor_cell, paper, false, outline)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 func bottom_decoration_rect() -> Rect2:

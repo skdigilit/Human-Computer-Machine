@@ -28,6 +28,7 @@ const MOUSE_TEXT_FIT := 0.9
 const PALETTE_COLUMNS := 8
 const EMPTY_CELL_COLOR := VisualTheme.PAPER
 const GRID_LINE_ALPHA := 0.16
+const GRID_LINE_WIDTH := 1.0
 const MIN_CELL_FOR_LINES := 6.0
 ## Fully zoomed out, the grid is 4x smaller than the largest size that fits.
 const MIN_ZOOM := 0.25
@@ -66,6 +67,9 @@ func _init() -> void:
 	file_bar = PixelFileBar.new()
 	add_child(file_bar)
 	mouse_exited.connect(_on_mouse_exited)
+
+func _ready() -> void:
+	ScreenPixels.redraw_with_window(self)
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_RESIZED:
@@ -386,7 +390,7 @@ func _draw_tile_frame(rect: Rect2, color_hex: String) -> void:
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(Color.html(color_hex), TILE_FILL_ALPHA)
 	style.border_color = Color.html(color_hex)
-	style.set_border_width_all(VisualTheme.scaled_int(3, 2, 10))
+	style.set_border_width_all(ceili(ScreenPixels.visible_width(self, VisualTheme.scaled(3.0, 2.0, 10.0))))
 	draw_style_box(style, rect)
 
 func _draw_tile_icon(tile: Rect2, symbol: String, color_hex: String) -> void:
@@ -397,7 +401,7 @@ func _draw_swatch(tile: Rect2, color: int) -> void:
 	var inner := tile.grow(-minf(VisualTheme.scaled(TILE_PADDING, 4.0, 20.0), tile.size.x * 0.2))
 	var hex := PixelColors.hex_at(color)
 	draw_rect(inner, Color.html(EMPTY_CELL_COLOR if hex == PixelColors.EMPTY else hex))
-	draw_rect(inner, Color.html(VisualTheme.PAPER), false, VisualTheme.scaled(2.0, 1.0, 6.0))
+	draw_rect(inner, Color.html(VisualTheme.PAPER), false, ScreenPixels.visible_width(self, VisualTheme.scaled(2.0, 1.0, 6.0)))
 	if hex == PixelColors.EMPTY:
 		_draw_icon(PixelColors.ERASER_ICON, inner.grow(-inner.size.x * 0.15), VisualTheme.INK)
 
@@ -435,10 +439,10 @@ func _draw_board() -> void:
 		var line := Color(Color.html(VisualTheme.INK), GRID_LINE_ALPHA)
 		for column in range(1, drawing.size.x):
 			var offset := float(column) * edge
-			draw_line(board.position + Vector2(offset, 0.0), board.position + Vector2(offset, board.size.y), line, 1.0)
+			ScreenPixels.draw_vertical_line(self, board.position.x + offset, board.position.y, board.end.y, line, GRID_LINE_WIDTH)
 		for row in range(1, drawing.size.y):
 			var offset := float(row) * edge
-			draw_line(board.position + Vector2(0.0, offset), board.position + Vector2(board.size.x, offset), line, 1.0)
+			ScreenPixels.draw_horizontal_line(self, board.position.y + offset, board.position.x, board.end.x, line, GRID_LINE_WIDTH)
 	if _accepts_clicks and drawing.contains(_hover_cell):
-		draw_rect(_cell_rect(_hover_cell), Color.html(VisualTheme.SKY), false, VisualTheme.scaled(3.0, 1.0, 8.0))
-	draw_rect(board, Color.html(VisualTheme.STATION_FRAME), false, VisualTheme.scaled(4.0, 2.0, 12.0))
+		draw_rect(_cell_rect(_hover_cell), Color.html(VisualTheme.SKY), false, ScreenPixels.visible_width(self, VisualTheme.scaled(3.0, 1.0, 8.0)))
+	draw_rect(board, Color.html(VisualTheme.STATION_FRAME), false, ScreenPixels.visible_width(self, VisualTheme.scaled(4.0, 2.0, 12.0)))
