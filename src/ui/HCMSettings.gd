@@ -32,8 +32,8 @@ const PIXEL_LEVEL_INDEX := "pixel_level_index"
 ## of the default here, so bools and numbers can share the one store.
 var values: Dictionary = {
 	SHOW_HINT_BUTTON: true,
-	SHOW_OUTBOX_EXPECTED_BOXES: false,
-	CLICK_TO_PICKUP_INSTRUCTION_BOX: false,
+	SHOW_OUTBOX_EXPECTED_BOXES: true,
+	CLICK_TO_PICKUP_INSTRUCTION_BOX: true,
 	CUSTOM_CURSOR: false,
 	CURSOR_SIZE: 1.5,
 	UI_SCALE: 1.0,

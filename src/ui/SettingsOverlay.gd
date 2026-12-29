@@ -7,6 +7,8 @@ signal close_requested()
 signal settings_confirmed(settings: Dictionary)
 ## Requests that the active instruction workspace page be cleared.
 signal clear_current_page_requested()
+## The player wants to leave this game for the screen that lists all of them.
+signal main_menu_requested()
 
 const TAB_ACCESSIBILITY := "accessibility"
 const TAB_DATA := "data"
@@ -15,6 +17,7 @@ const TAB_HELP := "help"
 const KEYBOARD_SHORTCUTS := [
 	{"input": "Space", "action": "Pick up or place the instruction under the pointer."},
 	{"input": "X", "action": "Delete the hovered instruction from the program."},
+	{"input": "Hold D + drag", "action": "In the Pixel Editor, paint every cell the mouse crosses."},
 	{"input": "Shift + H", "action": "Show or hide the hint for the current level."},
 	{"input": "+ / Numpad +", "action": "Increase the interface scale."},
 	{"input": "- / Numpad -", "action": "Decrease the interface scale."},
@@ -43,6 +46,10 @@ const PHONE_EDGE := 8.0
 const PHONE_SLIDER_WIDTH := 84.0
 const PHONE_SHORTCUT_WIDTH := 108.0
 const PHONE_BUTTON_FONT_SIZE := 15
+## Small enough to share one row with the menu and close buttons.
+const PHONE_TITLE_FONT_SIZE := 17
+const MENU_BUTTON_TEXT := "Main menu"
+const PHONE_MENU_BUTTON_TEXT := "Menu"
 const HCMSettingsScript := preload("res://src/ui/HCMSettings.gd")
 
 var _settings: Dictionary = {}
@@ -131,8 +138,13 @@ func _build() -> void:
 	title.text = "Settings"
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.add_theme_color_override("font_color", Color.html(VisualTheme.PAPER))
-	VisualTheme.apply_font_size(title, 30, 14, 72)
+	VisualTheme.apply_font_size(title, PHONE_TITLE_FONT_SIZE if PhoneLayout.active else 30, 14, 72)
 	header.add_child(title)
+
+	var menu_button := _make_button(PHONE_MENU_BUTTON_TEXT if PhoneLayout.active else MENU_BUTTON_TEXT)
+	menu_button.tooltip_text = "Leave this game and choose another"
+	menu_button.pressed.connect(func() -> void: main_menu_requested.emit())
+	header.add_child(menu_button)
 
 	var close_button := _make_button("X")
 	close_button.tooltip_text = "Close"

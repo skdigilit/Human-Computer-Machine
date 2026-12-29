@@ -67,6 +67,14 @@ func _office() -> void:
 	_check(game._program.instructions[0].op == InstructionDef.Op.OUTBOX, "a finger reorders lines")
 	await _touch_drag(_middle(game._program_list._blocks[0]), Vector2(200, 20))
 	_check(game._program.size() == 1, "dragging a line out deletes it")
+	_check(InstructionBlock.click_to_pickup_enabled and game._settings.is_enabled(HCMSettings.SHOW_OUTBOX_EXPECTED_BOXES), "a first launch has pickup and expected boxes on")
+	_check(not InstructionBlock.has_active_click_pickup(), "a finished drag leaves nothing in hand")
+	await _tap(_middle(_palette_block(game, 1)))
+	_check(InstructionBlock.has_active_click_pickup(), "a tap picks a block up")
+	await create_timer(0.2).timeout # A tap right after the pickup is ignored on purpose.
+	await _tap(landing + Vector2(0, 60))
+	_check(game._program.size() == 2 and not InstructionBlock.has_active_click_pickup(), "and the next tap places it")
+	await _check_jump_drag(game)
 
 	# Every level: the palette and floor must fit, and blocks stay finger-sized.
 	for i in game._levels.size():
@@ -290,6 +298,24 @@ func _check_program_width(game: Game, what: String) -> void:
 		if overflow > 0.0:
 			_check(false, "%s: '%s' block is cut off by %d" % [what, InstructionDef.word_for(block.op), int(overflow)])
 
+## Drag a jump's arrow, then its target box, onto other lines.
+func _check_jump_drag(game: Game) -> void:
+	var jump := Instruction.new(InstructionDef.Op.JUMP)
+	game._program.add(jump)
+	jump.jump_target_id = jump.id
+	game._program_list.rebuild()
+	await _frames(3)
+	var list := game._program_list
+	await _touch_drag(_middle(list._blocks[2]._target_button), _middle(list._blocks[0]))
+	_check(jump.jump_target_id == game._program.instructions[0].id, "a finger drags the jump arrow to a line")
+	_check(not InstructionBlock.has_active_click_pickup(), "which leaves no arrow in hand")
+	await _touch_drag(_middle(list._target_boxes[jump.id]), _middle(list._blocks[1]))
+	_check(jump.jump_target_id == game._program.instructions[1].id, "and drags the target box to another")
+	_check(not InstructionBlock.has_active_click_pickup(), "which leaves no box in hand")
+	game._program.remove_at(2)
+	list.rebuild()
+	await _frames(3)
+
 func _check_palette_swipe(game: Game) -> void:
 	var block := _palette_block(game, 2)
 	var scroll := game._palette.get_child(game._palette.get_child_count() - 1) as ScrollContainer
@@ -300,6 +326,7 @@ func _check_palette_swipe(game: Game) -> void:
 	await _touch_drag(_middle(block), _middle(block) - Vector2(0, 90))
 	_check(scroll.scroll_vertical > 30, "swiping up scrolls the instructions")
 	_check(game._program.size() == count, "and adds nothing")
+	_check(not InstructionBlock.has_active_click_pickup(), "and picks nothing up")
 	scroll.scroll_vertical = 0
 	await _frames(2)
 

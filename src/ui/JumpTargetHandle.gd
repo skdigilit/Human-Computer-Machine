@@ -14,6 +14,8 @@ extends Button
 const PHONE_PADDING := 10.0
 
 var owner_block: InstructionBlock
+## True once this press became a drag, so letting go does not also pick it up.
+var _was_dragged: bool = false
 
 func _init(p_owner: InstructionBlock) -> void:
 	owner_block = p_owner
@@ -34,6 +36,7 @@ func _init(p_owner: InstructionBlock) -> void:
 	# failed to start. Button's own click/pressed handling is left untouched; the
 	# pickup start and the cycle-on-click in InstructionBlock._build_operand both
 	# key off click_to_pickup_enabled.
+	button_down.connect(func() -> void: _was_dragged = false)
 	button_up.connect(_on_button_up)
 
 func apply_ui_scale() -> void:
@@ -41,7 +44,7 @@ func apply_ui_scale() -> void:
 	PhoneLayout.grow_chip(self)
 
 func _on_button_up() -> void:
-	if not InstructionBlock.click_to_pickup_enabled:
+	if not InstructionBlock.click_to_pickup_enabled or _was_dragged:
 		return
 	var list := _find_program_list()
 	if list == null:
@@ -50,11 +53,12 @@ func _on_button_up() -> void:
 	InstructionBlock.start_generic_click_pickup(drag_payload(), _make_preview(), self, null, list)
 
 func _get_drag_data(_pos: Vector2) -> Variant:
-	if InstructionBlock.click_to_pickup_enabled:
+	if not InstructionBlock.native_drag_enabled():
 		return null
 	var list := _find_program_list()
 	if list == null:
 		return null
+	_was_dragged = true
 	list._begin_jump_drag(owner_block, self)
 	set_drag_preview(PhoneLayout.lift_preview(_make_preview()))
 	return drag_payload()

@@ -11,6 +11,8 @@ signal click_ready(click: PixelClick)
 ## The player clicked while the program was not listening.
 signal clicked_while_stopped()
 
+## Holding this key makes a mouse drag paint every cell it crosses.
+const DRAG_PAINT_KEY := KEY_D
 const MARGIN := 24.0
 const PHONE_MARGIN := 6.0
 const TILE_EDGE := 72.0
@@ -153,7 +155,16 @@ func _gui_input(event: InputEvent) -> void:
 		if not (event as InputEventMouseMotion).button_mask & MOUSE_BUTTON_MASK_LEFT:
 			_stroke_active = false
 		if _stroke_active and _strokes_enabled and _has_drawing() and cell != _last_cell:
-			_stroke_to(cell)
+			if _drag_paints(event):
+				_stroke_to(cell)
+			else:
+				# Keep up with the mouse, so pressing the key mid-drag starts here.
+				_last_cell = cell
+
+## A mouse drag only paints while the key is held; a finger always paints,
+## because a touch screen has no key. Touches arrive as emulated mouse events.
+func _drag_paints(event: InputEvent) -> bool:
+	return event.device == InputEvent.DEVICE_ID_EMULATION or Input.is_key_pressed(DRAG_PAINT_KEY)
 
 func _press(point: Vector2) -> void:
 	if not _accepts_clicks:

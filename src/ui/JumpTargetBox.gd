@@ -19,11 +19,12 @@ func _init(p_owner: InstructionBlock) -> void:
 	tooltip_text = "Jump target\nDrag this box onto a command to change the target."
 
 func _get_drag_data(_pos: Vector2) -> Variant:
-	if InstructionBlock.click_to_pickup_enabled:
+	if not InstructionBlock.native_drag_enabled():
 		return null
 	var list := _find_program_list()
 	if list == null:
 		return null
+	_pickup_press_active = false
 	list._begin_jump_drag(owner_block, self)
 	set_drag_preview(PhoneLayout.lift_preview(_make_preview()))
 	return drag_payload()

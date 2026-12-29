@@ -25,6 +25,7 @@ const MIN_PROGRAM_HEIGHT := 260.0
 const MAX_PROGRAM_PAGES := 3
 ## Instructions the run loop may execute back-to-back before yielding a frame.
 const MAX_SYNCHRONOUS_STEPS := 200
+const MENU_SCENE := "res://hcm_main.tscn"
 const DEFAULT_SAVE_PATH := "user://instruction_pages.json"
 const RESIZE_EDGE_THICKNESS := 10.0
 const RESIZE_NONE := 0
@@ -633,6 +634,7 @@ func _wire_signals() -> void:
 	_briefing.collapsed_changed.connect(_on_briefing_collapsed_changed)
 	_room.test_case_swap_requested.connect(_on_test_case_swap_requested)
 	_settings_overlay.close_requested.connect(_close_settings)
+	_settings_overlay.main_menu_requested.connect(_go_to_main_menu)
 	_settings_overlay.settings_confirmed.connect(_on_settings_confirmed)
 	_settings_overlay.clear_current_page_requested.connect(_on_clear_current_page_requested)
 
@@ -908,6 +910,18 @@ func _open_settings() -> void:
 
 func _close_settings() -> void:
 	_settings_overlay.close()
+
+## Leave for the main menu. Closing Settings first saves what was changed in it,
+## and the program must stop before the panels it animates are gone.
+func _go_to_main_menu() -> void:
+	_close_settings()
+	_step_buffered = false
+	_running = false
+	var error := get_tree().change_scene_to_file(MENU_SCENE)
+	if error != OK:
+		_control_bar.set_running(false)
+		_control_bar.set_status("Could not open the main menu.")
+		push_error("Could not open %s: %s" % [MENU_SCENE, error_string(error)])
 
 ## Applies and saves every setting at once, called when the overlay closes
 ## rather than live as the user drags sliders or flips toggles.

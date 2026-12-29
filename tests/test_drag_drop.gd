@@ -12,6 +12,7 @@ func _run() -> void:
 	var game: Control = load("res://game_main.tscn").instantiate()
 	game._save_path = "user://test_drag_drop_%d.json" % Time.get_ticks_usec()
 	root.add_child(game)
+	InstructionBlock.click_to_pickup_enabled = false # This test is about held drags.
 	for i in 6:
 		await process_frame
 

@@ -106,6 +106,9 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_DRAG_END:
 		_drag_target_valid = true
 		_set_instruction_drag_cursor(false)
+	elif what == NOTIFICATION_SCROLL_BEGIN:
+		# The block moves along with the finger, so lifting it would look like a tap.
+		_pickup_press_active = false
 
 func _init(p_op: InstructionDef.Op, p_is_palette: bool, p_instruction: Instruction = null) -> void:
 	op = p_op
@@ -430,14 +433,21 @@ func _get_drag_data(_pos: Vector2) -> Variant:
 	# (started from _gui_input below) and let a plain click-drag-release
 	# reorder the line natively while the click-to-pickup preview is left
 	# stuck on screen. Click-to-pickup is the only path in that mode.
-	if click_to_pickup_enabled or op == InstructionDef.Op.END_IF:
+	# A finger may still drag: see native_drag_enabled.
+	if not native_drag_enabled() or op == InstructionDef.Op.END_IF:
 		return null
 	if _palette_swipe != null and _palette_swipe.claims_drag():
 		return null
+	_pickup_press_active = false
 	var data := _make_drag_payload()
 	set_drag_preview(PhoneLayout.lift_preview(_make_preview()))
 	_set_instruction_drag_cursor(true)
 	return data
+
+## Whether press-and-move lifts a block. On a phone it always does, so that
+## fingers can both drag blocks and tap to pick them up.
+static func native_drag_enabled() -> bool:
+	return PhoneLayout.active or not click_to_pickup_enabled
 
 ## Start a pickup on a clean click — press, then release without travelling —
 ## rather than on the raw press. This dodges Godot's native drag-detection,
