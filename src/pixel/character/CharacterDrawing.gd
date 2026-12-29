@@ -8,6 +8,8 @@ const DEFAULT_STATE_PATH := "user://pixel_character.json"
 const FILE_NAME := "character"
 const STARTING_SIZE := Vector2i(16, 16)
 const INK_SYMBOL := "#"
+## White, for cells nobody has painted, such as those a bigger grid adds.
+static var blank_color: String = PixelColors.hex_at(PixelColors.Pick.WHITE)
 ## The character shown until something else is drawn: # is black, . is white.
 const STARTING_ROWS: Array[String] = [
 	"................",
@@ -48,7 +50,7 @@ static func current() -> PixelDrawing:
 	if not path.is_empty():
 		var result := PixelDrawingStore.read_file(path)
 		if result.drawing != null:
-			return result.drawing
+			return result.drawing.resized(result.drawing.size, blank_color)
 	return starting_picture(STARTING_SIZE)
 
 ## One texture pixel per cell. Empty cells get the grid's paper color, so the

@@ -11,6 +11,8 @@ var offered_colors: Array[int] = []
 ## True when this lesson's drawing is the office game's character. It is kept
 ## apart from the other lesson's drawings and starts with a ready-made picture.
 var draws_character: bool = false
+## The colour of cells nobody has painted; empty shows the bare grid.
+var blank_color: String = PixelColors.EMPTY
 
 ## The picture a new drawing starts with: a blank grid, or the character.
 func make_new_drawing(grid_size: Vector2i) -> PixelDrawing:

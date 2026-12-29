@@ -62,6 +62,7 @@ static func game_character() -> PixelLevel:
 	level.starter_program = _full_editor_program.bind(CHARACTER_COLORS)
 	level.offered_colors = CHARACTER_COLORS.duplicate()
 	level.draws_character = true
+	level.blank_color = CharacterDrawing.blank_color
 	return level
 
 static func _full_editor_program(colors: Array[int]) -> Program:

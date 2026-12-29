@@ -11,7 +11,8 @@ signal click_ready(click: PixelClick)
 ## The player clicked while the program was not listening.
 signal clicked_while_stopped()
 
-## Holding this key, or Shift, makes a mouse drag paint every cell it crosses.
+## Holding this key, or Shift, paints every cell the mouse moves over, with no
+## mouse button needed.
 ## Shift is there for laptops: macOS ignores the trackpad while a letter is held.
 const DRAG_PAINT_KEY := KEY_D
 const MARGIN := 24.0
@@ -52,6 +53,8 @@ var _accepts_clicks: bool = false
 var _strokes_enabled: bool = false
 var _stroke_active: bool = false
 var _drag_key_held: bool = false
+## True while the mouse is painting because of a held key.
+var _key_stroke_active: bool = false
 var _last_cell: Vector2i = Vector2i.ZERO
 var _hover_cell: Vector2i = Vector2i(-1, -1)
 
@@ -60,7 +63,7 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	file_bar = PixelFileBar.new()
 	add_child(file_bar)
-	mouse_exited.connect(func() -> void: _set_hover_cell(Vector2i(-1, -1)))
+	mouse_exited.connect(_on_mouse_exited)
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_RESIZED:
@@ -78,6 +81,7 @@ func setup(_level: Level) -> void:
 	_clicks.clear()
 	_accepts_clicks = false
 	_stroke_active = false
+	_key_stroke_active = false
 	queue_redraw()
 	if _listening:
 		_listening = false
@@ -125,6 +129,7 @@ func set_accepts_clicks(accepts: bool) -> void:
 	_accepts_clicks = accepts
 	if not accepts:
 		_stroke_active = false
+		_key_stroke_active = false
 
 ## Dragging paints a line only at full speed. Slower, a single drag would queue
 ## up minutes of steps, so only separate clicks count.
@@ -162,22 +167,49 @@ func _gui_input(event: InputEvent) -> void:
 			_stroke_active = false
 	elif event is InputEventMouseMotion:
 		var cell := _cell_at((event as InputEventMouseMotion).position)
+		var previous_cell := _hover_cell
 		_set_hover_cell(cell)
 		# The release is lost if another window takes over mid-stroke (Alt+Tab, a
 		# Windows pop-up); without this the brush would keep painting by itself.
 		if not (event as InputEventMouseMotion).button_mask & MOUSE_BUTTON_MASK_LEFT:
 			_stroke_active = false
-		if _stroke_active and _strokes_enabled and _has_drawing() and cell != _last_cell:
-			if _drag_paints(event as InputEventMouseMotion):
-				_stroke_to(cell)
-			else:
-				# Keep up with the mouse, so pressing the key mid-drag starts here.
-				_last_cell = cell
+		if not (_accepts_clicks and _strokes_enabled and _has_drawing()):
+			return
+		if _paint_key_held(event as InputEventMouseMotion):
+			if not _key_stroke_active:
+				_begin_key_stroke(previous_cell if _state.drawing.contains(previous_cell) else cell)
+		else:
+			_key_stroke_active = false
+		if cell == _last_cell:
+			return
+		if _key_stroke_active or (_stroke_active and _is_finger(event)):
+			_stroke_to(cell)
+		else:
+			# Keep up with the mouse, so pressing the key mid-drag starts here.
+			_last_cell = cell
 
-## A mouse drag only paints while D or Shift is held; a finger always paints,
-## because a touch screen has no key. Touches arrive as emulated mouse events.
-func _drag_paints(event: InputEventMouseMotion) -> bool:
-	return event.device == InputEvent.DEVICE_ID_EMULATION or _drag_key_held or event.shift_pressed
+## Other keys held too mean a shortcut, such as Cmd + Shift + 4, not painting.
+func _paint_key_held(event: InputEventMouseMotion) -> bool:
+	if event.ctrl_pressed or event.meta_pressed or event.alt_pressed:
+		return false
+	return _drag_key_held or event.shift_pressed
+
+## A finger paints just by dragging, because a touch screen has no key to hold.
+## Touches arrive as emulated mouse events.
+func _is_finger(event: InputEvent) -> bool:
+	return event.device == InputEvent.DEVICE_ID_EMULATION
+
+## Start painting at the cell the mouse was resting on when the key went down.
+func _begin_key_stroke(cell: Vector2i) -> void:
+	_key_stroke_active = true
+	_last_cell = cell
+	if _state.drawing.contains(cell):
+		_push_click(PixelClick.on_grid(cell))
+
+## Coming back elsewhere must start a new line, not join up with the old one.
+func _on_mouse_exited() -> void:
+	_set_hover_cell(Vector2i(-1, -1))
+	_key_stroke_active = false
 
 func _press(point: Vector2) -> void:
 	if not _accepts_clicks:
@@ -191,6 +223,8 @@ func _press(point: Vector2) -> void:
 	if _has_drawing() and _state.drawing.contains(cell):
 		_stroke_active = true
 		_last_cell = cell
+		# A press can land without any movement first; painting starts from here.
+		_set_hover_cell(cell)
 		_push_click(PixelClick.on_grid(cell))
 
 ## Fill in the cells between two mouse events so fast strokes have no gaps.

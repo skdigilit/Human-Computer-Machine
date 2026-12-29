@@ -62,7 +62,7 @@ func _open_store() -> PixelDrawingStore:
 
 func _create_vm() -> VM:
 	var saved := _store.load_current()
-	return PixelVM.new(_level, _program, saved.drawing, saved.error, _pixel_level().make_new_drawing)
+	return PixelVM.new(_level, _program, saved.drawing, saved.error, _pixel_level().make_new_drawing, _pixel_level().blank_color)
 
 func _level_index_setting_key() -> String:
 	return HCMSettingsScript.PIXEL_LEVEL_INDEX
@@ -135,6 +135,8 @@ func _reset_run() -> void:
 	_refresh_file_name()
 	var saved := _store.load_current()
 	var preview := saved.drawing
+	if preview != null:
+		preview = preview.resized(preview.size, _pixel_level().blank_color)
 	if preview == null and saved.error.is_empty() and _pixel_level().draws_character:
 		preview = _pixel_level().make_new_drawing(_program_grid_size())
 	_canvas().show_preview(preview)

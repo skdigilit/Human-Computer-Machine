@@ -11,12 +11,15 @@ var _saved_drawing: PixelDrawing = null
 var _saved_error: String = ""
 ## Makes the picture a new drawing starts with, given the grid size.
 var _make_new_drawing: Callable
+## Colour for the cells a bigger grid adds.
+var _blank_color: String = PixelColors.EMPTY
 
-func _init(level: Level, program: Program, saved_drawing: PixelDrawing = null, saved_error: String = "", make_new_drawing: Callable = PixelDrawing.new) -> void:
+func _init(level: Level, program: Program, saved_drawing: PixelDrawing = null, saved_error: String = "", make_new_drawing: Callable = PixelDrawing.new, blank_color: String = PixelColors.EMPTY) -> void:
 	super(level, program)
 	_saved_drawing = saved_drawing
 	_saved_error = saved_error
 	_make_new_drawing = make_new_drawing
+	_blank_color = blank_color
 
 func reset() -> void:
 	super.reset()
@@ -75,8 +78,8 @@ func _exec_grid(action: PixelStepAction, size: Vector2i) -> void:
 	var existing := state.drawing if state.drawing != null else _saved_drawing
 	if existing == null:
 		state.drawing = _make_new_drawing.call(size)
-	elif existing.fits_in(size):
-		state.drawing = existing.resized(size)
+	elif existing.fits_in(size, _blank_color):
+		state.drawing = existing.resized(size, _blank_color)
 	else:
 		state.drawing = _make_new_drawing.call(size)
 		action.new_file_requested = true
